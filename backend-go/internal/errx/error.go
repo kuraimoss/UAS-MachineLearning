@@ -8,6 +8,9 @@ import (
 type AppError struct {
 	Code       string
 	Message    string
+	Reason     string // penyebab lebih rinci, misalnya NO_PLATE
+	Hint       string // saran untuk pengguna
+	RetryAfter int    // detik; 0 berarti tidak disarankan
 	HTTPStatus int
 	Err        error
 }
@@ -54,4 +57,3 @@ func As(err error) (*AppError, bool) {
 	}
 	return nil, false
 }
-

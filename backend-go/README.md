@@ -1,62 +1,67 @@
 # backend-go
 
-Backend REST API (Go) untuk:
+Server web dan API Plat Detection. Hanya memakai pustaka standar Go.
 
-- menerima request deteksi plat
-- memanggil inferensi YOLO (Python)
-- (opsional) scraping data SAMSAT
+## Susunan
+
+```
+cmd/server            titik masuk, pengaturan server, dan penutupan yang rapi
+internal/config       konfigurasi dari environment atau .env, semuanya punya bawaan
+internal/engine       menjaga worker Python tetap hidup dan mengirim foto kepadanya
+internal/service      menyusun jawaban: hasil baca, daerah, dan Samsat
+internal/region       61 kode wilayah dan perkiraan jenis kendaraan (tanpa internet)
+internal/samsat       pencarian kantor Samsat di samsat.info, disimpan 24 jam
+internal/httpapi      unggah foto, batas laju, header keamanan, bentuk jawaban
+internal/handler      halaman web dan endpoint
+web/                  template, gaya, skrip, font, dan gambar
+```
 
 ## Menjalankan
 
-1. Pastikan Go sudah ter-install.
-2. Jalankan server:
+Siapkan dulu `backend-python` (lihat README di sana), lalu:
 
 ```bash
 cd backend-go
+go test ./...
 go run ./cmd/server
 ```
 
-Server default di `http://localhost:8080`.
+Buka `http://localhost:8080`. Template dan berkas di `web/` dibaca ulang kalau berubah, jadi mengubah tampilan tidak perlu menyalakan ulang server.
 
-## Endpoint
+## Memasang di server
 
-- `GET /healthz`
-- `POST /detect`
-  - `multipart/form-data` (disarankan): upload file pakai key `image` (atau `file`)
-  - Response: envelope JSON (`status`, `request_id`, `processing_time_ms`, `data`, `meta`)
-
-## Integrasi Python (opsional)
-
-`/detect` akan mencoba memanggil script Python kalau env var `YOLO_PY_SCRIPT` di-set ke path script inferensi (mis. `..\backend-python\detect.py`).
-
-## Environment Variables
-
-- `ADDR` (default `:8080`)
-- `YOLO_PY_SCRIPT` (wajib): path ke `backend-python/detect.py`
-- `PYTHON_BIN` (default `python`): path binary python
-- `YOLO_TIMEOUT_SECONDS` (default `120`)
-- `SCRAPE_TIMEOUT_SECONDS` (default `15`)
-- `MAX_UPLOAD_MB` (default `15`)
-- `MIN_PLATE_CONFIDENCE` (default `0`)
-- `SAMSAT_FIRESTORE_API_KEY` (default sesuai samsat.info)
-- `SAMSAT_PAGE_URL` (default halaman samsat)
-- `SAMSAT_FIRESTORE_BASE_URL` (default firestore REST base)
-
-## Contoh Postman
-
-Request:
-- Method: `POST`
-- URL: `http://localhost:8080/detect`
-- Body: `form-data`
-  - key: `image` (type: File) pilih gambar
-
-Contoh error response:
-
-```json
-{
-  "status": "error",
-  "request_id": "uuid",
-  "processing_time_ms": 123,
-  "error": { "code": "MISSING_FILE", "message": "field file tidak ditemukan (key: image)" }
-}
+```bash
+go build -trimpath -ldflags "-s -w" -o plat-detection ./cmd/server
+pm2 startOrReload ecosystem.config.js --update-env
+pm2 save
+curl localhost:8080/status    # "state":"ready" berarti mesin siap
 ```
+
+## Konfigurasi
+
+Semua opsional.
+
+| Variabel | Bawaan | Guna |
+| --- | --- | --- |
+| `ADDR` | `:8080` | Alamat server |
+| `PYTHON_BIN` | `../backend-python/.venv/bin/python` | Python untuk worker |
+| `ENGINE_SCRIPT` | `../backend-python/worker.py` | Lokasi worker |
+| `ENGINE_THREADS` | `2` | Thread untuk menjalankan model |
+| `ENGINE_QUEUE` | `8` | Foto yang boleh menunggu sebelum dijawab 503 |
+| `YOLO_TIMEOUT_SECONDS` | `45` | Batas waktu membaca satu foto |
+| `MAX_UPLOAD_MB` | `15` | Ukuran foto maksimum |
+| `DETECT_PER_MINUTE`, `LOOKUP_PER_MINUTE` | `30`, `90` | Batas per alamat IP; `0` berarti tanpa batas |
+| `MIN_PLATE_CONFIDENCE` | `0` | Tolak plat dengan `detection_confidence` di bawah ini |
+| `SCRAPE_TIMEOUT_SECONDS` | `6` | Batas menunggu samsat.info |
+| `SAMSAT_FIRESTORE_API_KEY` | kosong | Hanya kalau samsat.info mulai mewajibkannya |
+
+## API
+
+Dokumentasi lengkap ada di `/docs` dan `/openapi.json`.
+
+```bash
+curl -F "image=@plat.jpg" http://localhost:8080/detect
+curl "http://localhost:8080/lookup?plate=BK4272AMQ"
+```
+
+Kolom jawaban versi pertama (`plate.raw`, `plate.formatted`, `plate.components`, `vehicle_region`, dan seterusnya) tidak berubah nama. `plate.confidence` sekarang berarti peluang seluruh nomor terbaca benar; nilai lamanya, keyakinan bahwa benda itu plat, pindah ke `detection_confidence`.

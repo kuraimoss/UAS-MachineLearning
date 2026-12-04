@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>{{block "title" .}}Plat Detection{{end}}</title>
+    <meta name="description" content="{{block "description" .}}Foto plat nomor kendaraan Indonesia, lalu lihat nomor, daerah asal, dan kantor Samsatnya.{{end}}">
+    <meta name="theme-color" content="#a9d3e6">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Plat Detection">
+    <meta property="og:title" content="{{template "title" .}}">
+    <meta property="og:description" content="{{template "description" .}}">
+    <meta property="og:image" content="{{.Origin}}/static/img/pratinjau.png">
+    <meta property="og:locale" content="id_ID">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" href="{{asset "img/favicon.svg"}}" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="{{asset "img/ikon-180.png"}}">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="preload" href="/static/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="{{asset "css/dasar.css"}}">
+    {{block "head" .}}{{end}}
+  </head>
+  <body class="hal-{{.Page}}">
+    <a class="lompat" href="#isi">Langsung ke isi</a>
+    <header class="atas">
+      <div class="wadah">
+        <a class="merek" href="/" aria-label="Plat Detection, beranda">
+          <span class="merek-plat" aria-hidden="true">PL <b>4</b> T</span>
+          <span>Plat Detection</span>
+        </a>
+        <nav class="menu" aria-label="Menu utama">
+          <a href="/#baca">Baca plat</a>
+          <a href="/#peta">Peta kode</a>
+          <a href="/#cara">Cara kerja</a>
+          <a href="/docs"{{if eq .Page "docs"}} aria-current="page"{{end}}>API</a>
+        </nav>
+      </div>
+    </header>
+    <main id="isi">{{block "main" .}}{{end}}</main>
+    <footer class="kaki">
+      <div class="kaki-jalan" aria-hidden="true"><i></i></div>
+      <div class="wadah">
+        <p>Foto yang kamu kirim dihapus begitu selesai dibaca.</p>
+        <p class="kaki-tautan">
+          <a href="/docs">Dokumentasi API</a>
+          <a href="https://github.com/kuraimoss/UAS-MachineLearning" rel="noopener">Kode sumber</a>
+          <span>{{.Year}} kuraimos</span>
+        </p>
+      </div>
+    </footer>
+    {{block "scripts" .}}{{end}}
+  </body>
+</html>

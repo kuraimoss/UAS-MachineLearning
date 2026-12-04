@@ -1,148 +1,144 @@
-# UAS-MachineLearning — Plat Detection System
+# Plat Detection
 
-Backend API untuk deteksi & pembacaan plat nomor kendaraan (motor/mobil) dari foto menggunakan deep learning, lalu lookup wilayah Samsat berdasarkan plat.
+Foto plat nomor kendaraan Indonesia, lalu lihat nomornya, daerah asalnya, kantor Samsatnya, warna platnya, dan masa berlakunya. Project UAS Machine Learning.
 
-## Fitur
+Situs: <https://platdetection.kuraimos.com>
 
-- Upload gambar (`multipart/form-data`)
-- Deteksi area plat (YOLOv8 custom)
-- OCR teks plat (TrOCR)
-- Normalisasi plat (contoh: `BK 4272 AMQ`)
-- Lookup wilayah Samsat (source: samsat.info)
-- UI dokumentasi API + Try It (served langsung dari Go)
+![Tampilan halaman utama](backend-go/web/static/img/pratinjau.png)
 
-## Struktur
+## Yang bisa dilakukan
 
-- `backend-go/` REST API (Golang)
-- `backend-python/` YOLO + OCR worker (Python, dieksekusi via `os/exec`)
+- Baca plat dari kamera, galeri, seret-lepas, atau tempel (Ctrl+V); bisa beberapa plat dalam satu foto
+- Cari asal plat dengan mengetik nomornya, tanpa foto
+- Peta 61 kode plat yang bisa dicari dan didekati per pulau
+- API JSON untuk aplikasi lain, dengan dokumentasi di `/docs` dan `/openapi.json`
 
-## Prasyarat
+## Cara kerjanya
 
-- Windows / Linux / macOS
-- Go (>= 1.22)
-- Python (>= 3.10) + pip
+```
+foto ─► Go (backend-go) ─► worker Python yang selalu hidup (backend-python)
+                              1. cari plat          YOLOv8n, dilatih untuk project ini
+                              2. luruskan           dari posisi huruf (YOLO11n)
+                              3. baca bergantian    dua transformer kecil + detektor huruf
+                              4. saring             tata nomor plat Indonesia
+        Go ◄────────────────  nomor, keyakinan tiap huruf, warna, masa berlaku
+        └─► daerah dan kantor Samsat
+```
 
-## Setup Python
+Modelnya dimuat sekali saat server menyala, jadi tiap foto hanya butuh waktu membacanya.
+
+## Hasil pengukuran
+
+Diukur di CPU i7-6600U (2 core, tanpa GPU) dengan `backend-python/tools/evaluate.py`.
+
+| Yang diuji | Versi sekarang | YOLOv8 + PaddleOCR | YOLOv8 + TrOCR |
+| --- | --- | --- | --- |
+| Foto utuh, plat terbaca persis | **98,9%** (173 dari 175) | 40,6% (71 dari 175) | 65% (26 dari 40) |
+| Potongan sulit, terbaca persis | **80,1%** (597 plat) | 37% (200 plat) | 25% (60 plat) |
+| Waktu per foto | 0,4 detik (tengah), 1,4 detik (p95) | 1,1 detik untuk membaca saja | 12 detik, belum termasuk memuat model |
+
+- *Foto utuh*: kendaraan di jalan dari Wikimedia Commons. Tidak ada yang dipakai untuk melatih pembaca.
+- *Potongan sulit*: potongan plat INDO-ALPR yang platnya tidak pernah muncul di data latih, termasuk yang buram, pudar, dan terpotong.
+- *Benar* berarti seluruh nomor sama persis, bukan per huruf.
+- Angka keyakinan yang ditampilkan sudah dikalibrasi. Di antara potongan sulit, bacaan dengan keyakinan 90% ke atas benar 96,2%.
+- Dua kolom di kanan adalah versi sebelumnya dari project ini, diukur pada sebagian foto dari kumpulan yang sama karena jauh lebih lambat.
+
+## Menjalankan
+
+Butuh Go 1.24 dan Python 3.10 ke atas.
 
 ```bash
 cd backend-python
-python -m pip install -r requirements.txt
-```
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
 
-Pastikan model YOLO ada di `backend-python/model/best.pt`.
-
-## Menjalankan Server (Go)
-
-PowerShell (Windows):
-
-```powershell
-$env:YOLO_PY_SCRIPT="e:\RPL\Semester 7\ML\UAS\backend-python\detect.py"
-$env:PYTHON_BIN="C:\Users\kurai\AppData\Local\Programs\Python\Python310\python.exe"
-cd "e:\RPL\Semester 7\ML\UAS\backend-go"
+cd ../backend-go
 go run ./cmd/server
 ```
 
-Buka docs:
-- `http://localhost:8080/` (Docs + Try It)
+Buka <http://localhost:8080>. Di Windows, ganti `.venv/bin/pip` dengan `.venv\Scripts\pip`. Model sudah ada di `backend-python/model/`, dan semua pengaturan punya nilai bawaan (lihat [backend-go](backend-go/README.md)).
 
-## Langkah Deployment
+Tes:
 
-1. Buat VM di Google Cloud Platform (Ubuntu), lalu buka firewall untuk port 22 (SSH), 80 (HTTP), dan 8080 (app).
-2. SSH ke VM, lalu install kebutuhan:
+```bash
+cd backend-go && go test ./...
+cd ../backend-python && .venv/bin/python -m unittest discover -s tests
+```
+
+## Memasang di VM (misalnya Google Cloud)
+
+1. Buat VM Ubuntu, lalu buka firewall untuk port 22 (SSH) dan 80 (HTTP). Port 8080 tidak perlu dibuka karena sudah lewat Nginx.
+2. Pasang kebutuhannya:
    ```bash
    sudo apt update
-   sudo apt install -y git python3 python3-pip nginx
+   sudo apt install -y git python3 python3-venv nginx
    sudo snap install go --classic
    ```
-3. Clone project ke VM:
+3. Ambil project dan siapkan Python:
    ```bash
-   git clone <repo-url>
-   cd UAS
+   git clone https://github.com/kuraimoss/UAS-MachineLearning.git
+   cd UAS-MachineLearning/backend-python
+   python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
    ```
-4. Install dependency Python:
+4. Build server:
    ```bash
-   cd backend-python
-   python3 -m pip install -r requirements.txt
+   cd ../backend-go
+   go build -o plat-detection ./cmd/server
    ```
-5. Pastikan model YOLO tersedia di `backend-python/model/best.pt`.
-6. Set environment variable agar Go bisa memanggil Python:
+5. Jalankan otomatis dengan systemd (atau PM2, lihat `backend-go/ecosystem.config.js`):
    ```bash
-   export YOLO_PY_SCRIPT="/home/<user>/UAS/backend-python/detect.py"
-   export PYTHON_BIN="/usr/bin/python3"
-   export ADDR=":8080"
-   ```
-7. Build dan jalankan backend Go:
-   ```bash
-   cd /home/<user>/UAS/backend-go
-   go build -o server ./cmd/server
-   ./server
-   ```
-8. (Opsional) Jalankan sebagai service agar auto-start:
-   ```bash
-   sudo tee /etc/systemd/system/plate.service > /dev/null <<'EOF'
+   sudo tee /etc/systemd/system/plate.service > /dev/null <<'UNIT'
    [Unit]
-   Description=Plate Detection API
+   Description=Plat Detection
    After=network.target
 
    [Service]
-   WorkingDirectory=/home/<user>/UAS/backend-go
-   Environment=YOLO_PY_SCRIPT=/home/<user>/UAS/backend-python/detect.py
-   Environment=PYTHON_BIN=/usr/bin/python3
-   Environment=ADDR=:8080
-   ExecStart=/home/<user>/UAS/backend-go/server
+   User=<user>
+   WorkingDirectory=/home/<user>/UAS-MachineLearning/backend-go
+   Environment=ADDR=127.0.0.1:8080
+   ExecStart=/home/<user>/UAS-MachineLearning/backend-go/plat-detection
    Restart=always
    RestartSec=3
 
    [Install]
    WantedBy=multi-user.target
-   EOF
+   UNIT
    sudo systemctl daemon-reload
    sudo systemctl enable --now plate.service
    ```
-9. Konfigurasi Nginx sebagai reverse proxy (akses lewat domain atau IP publik):
+6. Pasang Nginx di depannya:
    ```bash
-   sudo tee /etc/nginx/sites-available/plate.conf > /dev/null <<'EOF'
+   sudo tee /etc/nginx/sites-available/plate.conf > /dev/null <<'NGINX'
    server {
        listen 80;
        server_name <domain-atau-ip>;
+       client_max_body_size 16m;
 
        location / {
            proxy_pass http://127.0.0.1:8080;
            proxy_set_header Host $host;
            proxy_set_header X-Real-IP $remote_addr;
-           proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
            proxy_set_header X-Forwarded-Proto $scheme;
+           proxy_read_timeout 120s;
        }
    }
-   EOF
+   NGINX
    sudo ln -s /etc/nginx/sites-available/plate.conf /etc/nginx/sites-enabled/plate.conf
-   sudo nginx -t
-   sudo systemctl restart nginx
+   sudo nginx -t && sudo systemctl restart nginx
    ```
-10. Saat presentasi, buka `http://<domain-atau-ip>/` untuk halaman docs dan lakukan uji endpoint `/detect` dengan upload gambar.
+7. Buka `http://<domain-atau-ip>/`. `curl localhost:8080/status` harus menjawab `"state":"ready"`. Kamera di laptop hanya bisa dibuka lewat HTTPS atau localhost; di ponsel tombol kamera tetap jalan karena memakai aplikasi kamera bawaan.
 
-## Testing dengan Postman
+## Mencoba API dengan Postman
 
-Request:
-- Method: `POST`
-- URL: `http://localhost:8080/detect`
-- Body: `form-data`
-  - key: `image` (type: File) pilih gambar
+- Method `POST`, URL `http://localhost:8080/detect`
+- Body `form-data`, key `image` (tipe File), pilih fotonya
 
-## Environment Variables (opsional)
+## Batasan
 
-- `ADDR` (default `:8080`)
-- `PYTHON_BIN` (default `python`)
-- `YOLO_PY_SCRIPT` (wajib): path ke `backend-python/detect.py`
-- `YOLO_TIMEOUT_SECONDS` (default `120`)
-- `SCRAPE_TIMEOUT_SECONDS` (default `15`)
-- `MAX_UPLOAD_MB` (default `15`)
-- `MIN_PLATE_CONFIDENCE` (default `0`)
-- `SAMSAT_FIRESTORE_API_KEY` (default: mengikuti value dari samsat.info)
-- `SAMSAT_PAGE_URL` (default: halaman samsat)
-- `SAMSAT_FIRESTORE_BASE_URL` (default: firestore REST base)
+- Hanya plat sipil. Plat TNI, Polri, diplomatik, dan kepresidenan belum didukung.
+- Jenis kendaraan diperkirakan dari rentang nomornya menurut Perkap 7/2021, bukan dari data registrasi.
+- Kantor Samsat berasal dari [samsat.info](https://samsat.info) dan belum mencakup plat Papua.
 
-## Catatan
+## Sumber dan lisensi
 
-- Python tidak membuka port apa pun; hanya dieksekusi oleh Go.
-- Untuk akses kamera di browser: `capture` lebih konsisten di mobile; desktop butuh WebRTC jika ingin kamera inline.
+Kode: MIT, lihat [LICENSE](LICENSE). Asal tiap model dan data latih ada di [backend-python](backend-python/README.md). Foto contoh dari Wikimedia Commons: [NFarras](https://commons.wikimedia.org/wiki/File:Two_Microbuses_at_IKEA_Padalarang.jpg) (CC BY-SA 4.0), [Firzafp](https://commons.wikimedia.org/wiki/File:Chevrolet_Aveo_(T250)_hatchback_in_Telanai_Indah_Estate_-_Jambi_City,_JA_(front).jpg) dan [Haysnawri10](https://commons.wikimedia.org/wiki/File:2017_Suzuki_APV_Arena_GL.jpg) (CC BY 4.0). Garis pantai dari Natural Earth. Font Overpass, Overpass Mono, dan Barlow Condensed berlisensi SIL OFL.

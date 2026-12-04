@@ -1,0 +1,613 @@
+{
+ "openapi": "3.0.3",
+ "info": {
+  "title": "Plat Detection API",
+  "version": "2.0.0",
+  "description": "Membaca plat nomor kendaraan Indonesia dari foto dan mencari daerah asalnya.",
+  "license": {
+   "name": "MIT"
+  }
+ },
+ "servers": [
+  {
+   "url": "/"
+  }
+ ],
+ "paths": {
+  "/detect": {
+   "post": {
+    "operationId": "detectPlate",
+    "summary": "Baca plat dari foto",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "image"
+        ],
+        "properties": {
+         "image": {
+          "type": "string",
+          "format": "binary",
+          "description": "JPG, PNG, atau WebP, maksimal 15 MB"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Plat terbaca",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DetectEnvelope"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Permintaan tidak lengkap",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorEnvelope"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Foto terlalu besar",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorEnvelope"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Format tidak didukung",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorEnvelope"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Plat tidak ada atau tidak terbaca",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorEnvelope"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Terlalu sering",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorEnvelope"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Antrean penuh atau mesin baru dinyalakan",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorEnvelope"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/lookup": {
+   "get": {
+    "operationId": "lookupPlate",
+    "summary": "Cari asal plat tanpa foto",
+    "parameters": [
+     {
+      "name": "plate",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "example": "BK4272AMQ"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Asal plat",
+      "content": {
+       "application/json": {
+        "schema": {
+         "allOf": [
+          {
+           "$ref": "#/components/schemas/Envelope"
+          },
+          {
+           "type": "object",
+           "properties": {
+            "data": {
+             "$ref": "#/components/schemas/PlateEntry"
+            }
+           }
+          }
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Format plat salah",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorEnvelope"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Kode wilayah tidak terdaftar",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorEnvelope"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Terlalu sering",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorEnvelope"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/regions": {
+   "get": {
+    "operationId": "listRegions",
+    "summary": "Daftar kode wilayah",
+    "responses": {
+     "200": {
+      "description": "Semua kode",
+      "content": {
+       "application/json": {
+        "schema": {
+         "allOf": [
+          {
+           "$ref": "#/components/schemas/Envelope"
+          },
+          {
+           "type": "object",
+           "properties": {
+            "data": {
+             "type": "array",
+             "items": {
+              "$ref": "#/components/schemas/Region"
+             }
+            }
+           }
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/status": {
+   "get": {
+    "operationId": "engineStatus",
+    "summary": "Keadaan mesin pembaca",
+    "responses": {
+     "200": {
+      "description": "Keadaan saat ini",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "state": {
+           "type": "string",
+           "enum": [
+            "ready",
+            "loading",
+            "down"
+           ]
+          },
+          "queue": {
+           "type": "integer"
+          },
+          "processed": {
+           "type": "integer"
+          },
+          "average_ms": {
+           "type": "integer"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/health": {
+   "get": {
+    "operationId": "health",
+    "summary": "Server web hidup",
+    "responses": {
+     "200": {
+      "description": "Hidup"
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "Envelope": {
+    "type": "object",
+    "required": [
+     "status",
+     "request_id",
+     "processing_time_ms"
+    ],
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "success"
+      ]
+     },
+     "request_id": {
+      "type": "string"
+     },
+     "processing_time_ms": {
+      "type": "integer"
+     },
+     "meta": {
+      "type": "object"
+     }
+    }
+   },
+   "ErrorEnvelope": {
+    "type": "object",
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "error"
+      ]
+     },
+     "request_id": {
+      "type": "string"
+     },
+     "processing_time_ms": {
+      "type": "integer"
+     },
+     "error": {
+      "type": "object",
+      "required": [
+       "code",
+       "message"
+      ],
+      "properties": {
+       "code": {
+        "type": "string"
+       },
+       "reason": {
+        "type": "string"
+       },
+       "message": {
+        "type": "string"
+       },
+       "hint": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   },
+   "Area": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "province": {
+      "type": "string"
+     },
+     "covers": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "island": {
+      "type": "string"
+     }
+    }
+   },
+   "Region": {
+    "type": "object",
+    "properties": {
+     "kode": {
+      "type": "string"
+     },
+     "nama": {
+      "type": "string"
+     },
+     "provinsi": {
+      "type": "string"
+     },
+     "cakupan": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "pulau": {
+      "type": "string"
+     },
+     "lat": {
+      "type": "number"
+     },
+     "lon": {
+      "type": "number"
+     }
+    }
+   },
+   "VehicleRegion": {
+    "type": "object",
+    "properties": {
+     "daerah": {
+      "type": "string"
+     },
+     "provinsi": {
+      "type": "string"
+     },
+     "wilayah_samsat": {
+      "type": "string"
+     },
+     "alamat_samsat": {
+      "type": "string"
+     },
+     "source": {
+      "type": "string"
+     }
+    }
+   },
+   "Plate": {
+    "type": "object",
+    "required": [
+     "raw",
+     "formatted",
+     "confidence",
+     "components"
+    ],
+    "properties": {
+     "raw": {
+      "type": "string",
+      "example": "BK4272AMQ"
+     },
+     "formatted": {
+      "type": "string",
+      "example": "BK 4272 AMQ"
+     },
+     "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Peluang seluruh nomor terbaca benar"
+     },
+     "detection_confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Keyakinan bahwa benda itu plat nomor"
+     },
+     "components": {
+      "type": "object",
+      "properties": {
+       "prefix": {
+        "type": "string"
+       },
+       "number": {
+        "type": "string"
+       },
+       "suffix": {
+        "type": "string"
+       }
+      }
+     },
+     "characters": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "char": {
+         "type": "string"
+        },
+        "confidence": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1,
+         "description": "Keyakinan karakter ini"
+        }
+       }
+      }
+     },
+     "alternatives": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Bacaan lain yang mungkin"
+     },
+     "area": {
+      "$ref": "#/components/schemas/Area"
+     },
+     "type": {
+      "type": "object",
+      "properties": {
+       "color": {
+        "type": "string",
+        "enum": [
+         "putih",
+         "hitam",
+         "kuning",
+         "merah",
+         "hijau"
+        ]
+       },
+       "label": {
+        "type": "string"
+       },
+       "electric": {
+        "type": "boolean"
+       }
+      }
+     },
+     "category": {
+      "type": "object",
+      "description": "Perkiraan dari rentang nomor",
+      "properties": {
+       "code": {
+        "type": "string",
+        "enum": [
+         "mobil",
+         "motor",
+         "bus",
+         "barang"
+        ]
+       },
+       "label": {
+        "type": "string"
+       }
+      }
+     },
+     "valid_until": {
+      "type": "object",
+      "properties": {
+       "month": {
+        "type": "integer"
+       },
+       "year": {
+        "type": "integer"
+       },
+       "label": {
+        "type": "string",
+        "example": "Juni 2027"
+       },
+       "expired": {
+        "type": "boolean"
+       }
+      }
+     },
+     "polygon": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+       "type": "array",
+       "items": {
+        "type": "number"
+       },
+       "minItems": 2,
+       "maxItems": 2
+      }
+     },
+     "crop": {
+      "type": "string",
+      "description": "Plat yang sudah diluruskan, data URL JPEG"
+     }
+    }
+   },
+   "PlateEntry": {
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/Plate"
+     },
+     {
+      "type": "object",
+      "properties": {
+       "vehicle_region": {
+        "$ref": "#/components/schemas/VehicleRegion"
+       }
+      }
+     }
+    ]
+   },
+   "DetectEnvelope": {
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/Envelope"
+     },
+     {
+      "type": "object",
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "plate",
+         "plates",
+         "image"
+        ],
+        "properties": {
+         "plate": {
+          "$ref": "#/components/schemas/Plate"
+         },
+         "vehicle_region": {
+          "$ref": "#/components/schemas/VehicleRegion"
+         },
+         "plates": {
+          "type": "array",
+          "items": {
+           "$ref": "#/components/schemas/PlateEntry"
+          }
+         },
+         "image": {
+          "type": "object",
+          "properties": {
+           "width": {
+            "type": "integer"
+           },
+           "height": {
+            "type": "integer"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

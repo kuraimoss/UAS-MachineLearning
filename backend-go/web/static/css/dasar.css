@@ -1,0 +1,108 @@
+/* Warna diambil dari jalan raya: rambu petunjuk, marka, lampu lalu lintas, aspal, dan langit pagi. */
+@font-face{font-family:Overpass;src:url(/static/fonts/overpass.woff2) format("woff2");font-weight:400 900;font-display:swap}
+@font-face{font-family:"Overpass Mono";src:url(/static/fonts/overpass-mono.woff2) format("woff2");font-weight:400 700;font-display:swap}
+@font-face{font-family:"Barlow Condensed";src:url(/static/fonts/barlow-condensed-600.woff2) format("woff2");font-weight:600;font-display:swap}
+
+:root{
+  --langit:#a9d3e6;--langit-muda:#e3f1f1;
+  --rambu:#1c6b50;--rambu-tua:#12503b;--rambu-muda:#d8eae0;
+  --kuning:#f7c63d;--kuning-tua:#cf9a16;
+  --merah:#d9452f;--hijau:#2f9d62;--biru:#2a6cb0;
+  --aspal:#69747b;--aspal-tua:#3b454b;
+  --laut:#cbe4ec;--darat:#9cc79b;
+  --tinta:#1d2a26;--tinta-2:#50605a;--garis:#d3dcd5;
+  --kertas:#f6f8f5;--putih:#fff;
+  --huruf:Overpass,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"Overpass Mono",ui-monospace,Consolas,monospace;
+  --cetak:"Barlow Condensed","Arial Narrow",sans-serif;
+  --pegas:cubic-bezier(.34,1.5,.5,1);--luncur:cubic-bezier(.2,.75,.25,1);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--kertas);color:var(--tinta);font:400 17px/1.6 var(--huruf);overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul,ol,dl,dd,figure,pre{margin:0}
+ul,ol{padding:0;list-style:none}
+h1,h2,h3{line-height:1.12;text-wrap:balance}
+h2{font-size:clamp(1.75rem,3.4vw,2.6rem);font-weight:800;letter-spacing:-.018em}
+h3{font-size:1.2rem;font-weight:800;letter-spacing:-.005em}
+p{text-wrap:pretty}
+a{color:inherit;text-underline-offset:.2em;text-decoration-thickness:.08em}
+img,svg,video{display:block;max-width:100%}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--biru);outline-offset:3px;border-radius:6px}
+h1:focus,h2:focus{outline:none}
+::selection{background:var(--kuning);color:var(--tinta)}
+.wadah{width:min(1120px,100% - 40px);margin-inline:auto}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.lompat{position:absolute;left:16px;top:-60px;z-index:20;background:var(--tinta);color:#fff;padding:10px 16px;border-radius:10px}
+.lompat:focus{top:12px}
+
+/* Kepala */
+.atas{position:absolute;inset:0 0 auto;z-index:10}
+.atas .wadah{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:76px;width:min(1240px,100% - 40px)}
+.merek{display:flex;align-items:center;gap:12px;font-weight:800;font-size:1.08rem;text-decoration:none;letter-spacing:-.01em}
+.merek-plat{font:600 1.36rem/1 var(--cetak);background:#fbfcf9;border-radius:6px;padding:6px 9px 5px;box-shadow:inset 0 0 0 2px var(--tinta);letter-spacing:.04em;white-space:nowrap;transition:transform .35s var(--pegas)}
+.merek-plat b{font-weight:600;color:var(--merah)}
+.merek:hover .merek-plat{transform:rotate(-4deg) scale(1.05)}
+.menu{display:flex;gap:6px}
+.menu a{padding:10px 14px;border-radius:10px;font-weight:650;font-size:.98rem;text-decoration:none;position:relative}
+.menu a::after{content:"";position:absolute;left:14px;right:14px;bottom:7px;height:3px;border-radius:2px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .25s var(--luncur)}
+.menu a:hover::after,.menu a[aria-current]::after{transform:scaleX(1)}
+
+/* Tombol: ada bibir di bawahnya, jadi terasa ditekan sungguhan */
+.tombol{--lt:var(--putih);--bibir:#b9c6be;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 20px 8px;border:0;border-radius:13px;background:var(--lt);color:var(--tinta);font-weight:750;font-size:1rem;line-height:1.2;text-decoration:none;box-shadow:0 4px 0 var(--bibir);transition:transform .12s,box-shadow .12s,background .2s}
+.tombol:hover{transform:translateY(-1px);box-shadow:0 5px 0 var(--bibir)}
+.tombol:active{transform:translateY(4px);box-shadow:0 0 0 var(--bibir)}
+.tombol-kuning{--lt:var(--kuning);--bibir:var(--kuning-tua)}
+.tombol-gelap{--lt:var(--tinta);--bibir:#000;color:#fff}
+.tombol-garis{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+.tombol-garis:hover{box-shadow:inset 0 0 0 2px currentColor;background:rgb(255 255 255/.12)}
+.tombol-garis:active{box-shadow:inset 0 0 0 2px currentColor;transform:translateY(2px)}
+.baris-tombol{display:flex;flex-wrap:wrap;gap:12px}
+.tautan{background:none;border:0;padding:0;text-decoration:underline;text-underline-offset:.2em;font-weight:650}
+
+/* Plat nomor */
+.plat{--lt:#fbfcf9;--tl:#1d2a26;position:relative;display:inline-grid;justify-items:center;align-content:center;font:600 1rem/1 var(--cetak);color:var(--tl);background:linear-gradient(rgb(255 255 255/.2),transparent 45%,rgb(0 0 0/.06)),var(--lt);border-radius:.16em;padding:.17em .42em .1em;box-shadow:inset 0 0 0 .026em var(--lt),inset 0 0 0 .062em var(--tl),0 .05em .12em rgb(0 0 0/.25);white-space:nowrap}
+.plat[data-warna=hitam]{--lt:#262c2f;--tl:#f3f4f0}
+.plat[data-warna=kuning]{--lt:#f7c63d;--tl:#23261f}
+.plat[data-warna=merah]{--lt:#bf3a2c;--tl:#fff}
+.plat[data-warna=hijau]{--lt:#3d9a68;--tl:#14201b}
+.plat-nomor{letter-spacing:.035em;word-spacing:.06em;display:block}
+.plat-nomor span{display:inline-block;white-space:pre}
+.plat-masa{font-size:.27em;letter-spacing:.12em;line-height:1.15;display:block}
+.plat[data-listrik] .plat-masa{align-self:stretch;justify-self:stretch;text-align:center;background:var(--biru);color:#fff;margin:.1em -.9em -.02em;padding-top:.12em;border-radius:0 0 .35em .35em}
+.plat.polos{padding:.2em .42em .16em}
+.plat-besar{font-size:clamp(2.9rem,8.2vw,4.9rem)}
+.plat-kecil{font-size:1.5rem}
+
+/* Kaki */
+.kaki{background:var(--aspal-tua);color:#eef2ef;margin-top:0;padding-bottom:30px;font-size:.96rem}
+.kaki .wadah{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 32px;padding-top:26px}
+.kaki-tautan{display:flex;flex-wrap:wrap;gap:4px 22px}
+.kaki-jalan{height:6px;margin-inline:0;overflow:hidden;position:relative;top:14px}
+.kaki-jalan i{position:absolute;inset:0 -120px 0 0;background:repeating-linear-gradient(90deg,var(--kuning) 0 60px,transparent 60px 120px);animation:marka 2.6s linear infinite}
+@keyframes marka{to{transform:translateX(-120px)}}
+
+/* Halaman buntu */
+.nyasar{min-height:calc(100svh - 92px);display:grid;place-items:center;padding:110px 20px 60px;background:linear-gradient(var(--langit),var(--langit-muda))}
+.nyasar-papan{text-align:center;max-width:520px;display:grid;justify-items:center;gap:18px}
+.nyasar-papan h1{font-size:clamp(2rem,6vw,3.2rem);font-weight:850;letter-spacing:-.02em}
+.nyasar .plat{animation:goyang 3.4s ease-in-out infinite;transform-origin:50% -20%}
+@keyframes goyang{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+
+@media (max-width:640px){
+  body{font-size:16px}
+  .wadah{width:calc(100% - 32px)}
+  .atas .wadah{min-height:64px;width:calc(100% - 28px);gap:8px}
+  .merek>span:last-child{display:none}
+  .menu{gap:0}
+  .menu a{padding:12px 10px;font-size:.95rem}
+  .menu a:first-child{display:none}
+  .menu a::after{left:10px;right:10px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}

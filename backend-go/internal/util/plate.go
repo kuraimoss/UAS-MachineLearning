@@ -1,29 +1,30 @@
 package util
 
 import (
-	"fmt"
 	"regexp"
 	"strings"
 
 	"plat-detection-system/backend-go/internal/model"
 )
 
-var plateRe = regexp.MustCompile(`^([A-Z]{1,2})(\d{1,4})([A-Z]{1,3})$`)
+// Plat sipil: 1-2 huruf kode wilayah, 1-4 angka tanpa nol di depan, 0-3 huruf seri.
+var plateRe = regexp.MustCompile(`^([A-Z]{1,2})([1-9]\d{0,3})([A-Z]{0,3})$`)
 
-func NormalizePlateRaw(s string) string {
-	s = strings.ToUpper(strings.TrimSpace(s))
-	s = strings.ReplaceAll(s, " ", "")
-	s = strings.ReplaceAll(s, "-", "")
-	return s
-}
+var separators = strings.NewReplacer(" ", "", "-", "", ".", "", "\t", "", " ", "")
 
-func SplitAndFormatPlate(raw string) (model.PlateComponents, string) {
-	raw = NormalizePlateRaw(raw)
-	m := plateRe.FindStringSubmatch(raw)
-	if len(m) != 4 {
-		return model.PlateComponents{}, raw
+// ParsePlate menguraikan teks plat; pemisah dan huruf kecil diterima.
+func ParsePlate(s string) (model.PlateComponents, bool) {
+	if len(s) > 32 {
+		return model.PlateComponents{}, false
 	}
-	c := model.PlateComponents{Prefix: m[1], Number: m[2], Suffix: m[3]}
-	return c, fmt.Sprintf("%s %s %s", c.Prefix, c.Number, c.Suffix)
+	m := plateRe.FindStringSubmatch(separators.Replace(strings.ToUpper(strings.TrimSpace(s))))
+	if m == nil {
+		return model.PlateComponents{}, false
+	}
+	return model.PlateComponents{Prefix: m[1], Number: m[2], Suffix: m[3]}, true
 }
 
+// FormatPlate menulis plat dengan spasi, misalnya "BK 4272 AMQ".
+func FormatPlate(c model.PlateComponents) string {
+	return strings.TrimSpace(c.Prefix + " " + c.Number + " " + c.Suffix)
+}

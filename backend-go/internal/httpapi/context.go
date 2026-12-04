@@ -54,11 +54,17 @@ func NewRequestID() string {
 	)
 }
 
+// RequestIDFromHeader menerima id dari klien hanya kalau bentuknya wajar, karena
+// nilainya ikut tercatat di log dan dikirim balik di response.
 func RequestIDFromHeader(r *http.Request) string {
 	id := r.Header.Get("X-Request-Id")
-	if id == "" {
-		id = r.Header.Get("X-Request-ID")
+	if len(id) > 64 {
+		return ""
+	}
+	for _, c := range id {
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '_' || c == '.') {
+			return ""
+		}
 	}
 	return id
 }
-

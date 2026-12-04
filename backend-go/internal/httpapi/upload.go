@@ -1,65 +1,95 @@
 package httpapi
 
 import (
+	"errors"
 	"io"
+	"mime"
 	"net/http"
 	"os"
-	"path/filepath"
-	"strings"
 
-	"plat-detection-system/backend-go/internal/config"
 	"plat-detection-system/backend-go/internal/errx"
 )
 
-func ParseImageUpload(w http.ResponseWriter, r *http.Request, cfg config.Config) (path string, cleanup func(), err error) {
-	ct := r.Header.Get("Content-Type")
-	if !strings.Contains(ct, "multipart/form-data") {
+var extensions = map[string]string{"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
+
+// ParseImageUpload menyimpan foto ke berkas sementara. Pemanggil wajib menjalankan
+// cleanup supaya foto tidak tertinggal di server.
+func ParseImageUpload(w http.ResponseWriter, r *http.Request, maxBytes int64) (path string, cleanup func(), err error) {
+	if kind, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); kind != "multipart/form-data" {
 		return "", nil, errx.New("INVALID_CONTENT_TYPE", "content-type harus multipart/form-data", http.StatusBadRequest)
 	}
-
-	r.Body = http.MaxBytesReader(w, r.Body, cfg.MaxUploadBytes)
-	if err := r.ParseMultipartForm(cfg.MaxUploadBytes); err != nil {
-		if strings.Contains(strings.ToLower(err.Error()), "http: request body too large") {
-			return "", nil, errx.Wrap(err, "UPLOAD_TOO_LARGE", "file terlalu besar", http.StatusRequestEntityTooLarge)
-		}
+	// Sedikit kelonggaran untuk pembatas dan header multipart.
+	r.Body = http.MaxBytesReader(w, r.Body, maxBytes+64<<10)
+	parts, err := r.MultipartReader()
+	if err != nil {
 		return "", nil, errx.Wrap(err, "INVALID_MULTIPART", "multipart form tidak valid", http.StatusBadRequest)
 	}
+	for {
+		part, err := parts.NextPart()
+		if errors.Is(err, io.EOF) {
+			return "", nil, errx.New("MISSING_FILE", "field file tidak ditemukan (key: image)", http.StatusBadRequest)
+		}
+		if err != nil {
+			return "", nil, uploadError(err)
+		}
+		if name := part.FormName(); (name != "image" && name != "file") || part.FileName() == "" {
+			continue
+		}
+		return saveImage(part, maxBytes)
+	}
+}
 
-	file, header, err := r.FormFile("image")
-	if err != nil {
-		file, header, err = r.FormFile("file")
+func saveImage(src io.Reader, maxBytes int64) (string, func(), error) {
+	head := make([]byte, 512)
+	n, err := io.ReadFull(src, head)
+	if n == 0 {
+		return "", nil, errx.New("EMPTY_FILE", "file kosong", http.StatusBadRequest)
 	}
-	if err != nil {
-		return "", nil, errx.New("MISSING_FILE", "field file tidak ditemukan (key: image)", http.StatusBadRequest)
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return "", nil, uploadError(err)
 	}
-	defer file.Close()
+	head = head[:n]
 
-	ext := strings.ToLower(filepath.Ext(header.Filename))
-	if ext == "" {
-		ext = ".jpg"
-	}
-	switch ext {
-	case ".jpg", ".jpeg", ".png", ".webp":
-	default:
+	// Jenis berkas ditentukan dari isinya, bukan dari nama yang dikirim.
+	ext, ok := extensions[http.DetectContentType(head)]
+	if !ok {
 		return "", nil, errx.New("UNSUPPORTED_MEDIA_TYPE", "format file tidak didukung (jpg/jpeg/png/webp)", http.StatusUnsupportedMediaType)
 	}
-
 	tmp, err := os.CreateTemp("", "plat-*"+ext)
 	if err != nil {
 		return "", nil, errx.Wrap(err, "TEMPFILE_FAILED", "gagal membuat file sementara", http.StatusInternalServerError)
 	}
-	tmpPath := tmp.Name()
-	defer tmp.Close()
+	cleanup := func() { _ = os.Remove(tmp.Name()) }
+	fail := func(err error) (string, func(), error) {
+		_ = tmp.Close()
+		cleanup()
+		return "", nil, err
+	}
 
-	n, err := io.Copy(tmp, file)
+	if _, err := tmp.Write(head); err != nil {
+		return fail(errx.Wrap(err, "UPLOAD_WRITE_FAILED", "gagal menyimpan file", http.StatusInternalServerError))
+	}
+	rest, err := io.Copy(tmp, src)
 	if err != nil {
-		_ = os.Remove(tmpPath)
-		return "", nil, errx.Wrap(err, "UPLOAD_WRITE_FAILED", "gagal menyimpan file", http.StatusInternalServerError)
+		return fail(uploadError(err))
 	}
-	if n == 0 {
-		_ = os.Remove(tmpPath)
-		return "", nil, errx.New("EMPTY_FILE", "file kosong", http.StatusBadRequest)
+	if int64(n)+rest > maxBytes {
+		return fail(tooLarge(nil))
 	}
+	if err := tmp.Close(); err != nil {
+		return fail(errx.Wrap(err, "UPLOAD_WRITE_FAILED", "gagal menyimpan file", http.StatusInternalServerError))
+	}
+	return tmp.Name(), cleanup, nil
+}
 
-	return tmpPath, func() { _ = os.Remove(tmpPath) }, nil
+func tooLarge(err error) error {
+	return errx.Wrap(err, "UPLOAD_TOO_LARGE", "file terlalu besar", http.StatusRequestEntityTooLarge)
+}
+
+func uploadError(err error) error {
+	var limit *http.MaxBytesError
+	if errors.As(err, &limit) {
+		return tooLarge(err)
+	}
+	return errx.Wrap(err, "INVALID_MULTIPART", "multipart form tidak valid", http.StatusBadRequest)
 }

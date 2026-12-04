@@ -1,0 +1,190 @@
+{{define "title"}}Plat Detection: foto plat nomor, ketahuan asalnya{{end}}
+{{define "description"}}Foto plat nomor motor atau mobil Indonesia, lalu lihat nomor, daerah asal, kantor Samsat, dan masa berlakunya. Gratis, tanpa daftar.{{end}}
+{{define "head"}}<link rel="stylesheet" href="{{asset "css/beranda.css"}}">{{end}}
+
+{{define "ikon-kamera"}}<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M9 15h6l3-5h12l3 5h6a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V19a4 4 0 0 1 4-4z"/><circle class="lubang" cx="24" cy="26" r="8"/><circle cx="24" cy="26" r="4.5"/></svg>{{end}}
+{{define "ikon-foto"}}<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="9" width="38" height="30" rx="5"/><circle class="lubang" cx="16" cy="19" r="4"/><path class="lubang" d="m10 34 10-10 7 6 5-5 7 7v2z"/></svg>{{end}}
+{{define "ikon-ketik"}}<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="3" y="13" width="42" height="22" rx="5"/><path class="garis" d="M10 28v-8h4a2 2 0 0 1 0 4h-4 4.500a2 2 0 0 1 0 4zM23 20v8M28 20v8M35 20h4M37 20v8"/></svg>{{end}}
+
+{{define "main"}}
+<section class="panggung" id="baca" aria-label="Baca plat">
+  <div class="langit" aria-hidden="true">
+    <div class="matahari"></div>
+    <div class="awan a1"></div><div class="awan a2"></div><div class="awan a3"></div><div class="awan a4"></div>
+    <svg class="layangan l1" viewBox="0 0 60 120"><path class="ekor-layang" d="M30 44c-8 12 8 20 0 32s8 20 0 34"/><path d="M30 2 52 26 30 46 8 26z" fill="#e0604c"/><path d="M30 2v44M8 26h44" stroke="#fff" stroke-width="2" opacity=".7"/></svg>
+    <svg class="layangan l2" viewBox="0 0 60 120"><path class="ekor-layang" d="M30 44c-8 12 8 20 0 32s8 20 0 34"/><path d="M30 2 52 26 30 46 8 26z" fill="#f7c63d"/><path d="M30 2v44M8 26h44" stroke="#fff" stroke-width="2" opacity=".7"/></svg>
+    <div class="burung"><i></i><i></i><i></i></div>
+  </div>
+
+  <div class="latar" id="latar" aria-hidden="true"></div>
+
+  <div class="gantri">
+    <div class="tiang kiri" aria-hidden="true"></div><div class="tiang kanan" aria-hidden="true"></div>
+    <div class="papan" id="papan">
+
+      <div class="layar" data-layar="mulai">
+        <h1 tabindex="-1">Foto platnya, ketahuan asalnya</h1>
+        <p class="sub">Motor, mobil, angkot, sampai truk. Nomor, daerah asal, dan kantor Samsatnya keluar dalam beberapa detik.</p>
+        <div class="lajur">
+          <button type="button" class="arah arah-utama" data-aksi="kamera">{{template "ikon-kamera"}}<b>Buka kamera</b><span>Arahkan ke plat</span></button>
+          <button type="button" class="arah" data-aksi="pilih">{{template "ikon-foto"}}<b>Pilih foto</b><span>Dari galeri</span></button>
+          <button type="button" class="arah" data-aksi="ketik">{{template "ikon-ketik"}}<b>Ketik nomor</b><span>Tanpa foto</span></button>
+        </div>
+        <div class="contoh">
+          <span>Belum punya foto? Coba salah satu:</span>
+          <button type="button" data-contoh="{{asset "img/contoh-1.jpg"}}"><img src="{{asset "img/contoh-1-kecil.jpg"}}" alt="Contoh foto pertama" width="72" height="48"></button>
+          <button type="button" data-contoh="{{asset "img/contoh-2.jpg"}}"><img src="{{asset "img/contoh-2-kecil.jpg"}}" alt="Contoh foto kedua" width="72" height="48"></button>
+          <button type="button" data-contoh="{{asset "img/contoh-3.jpg"}}"><img src="{{asset "img/contoh-3-kecil.jpg"}}" alt="Contoh foto ketiga" width="72" height="48"></button>
+        </div>
+      </div>
+
+      <div class="layar" data-layar="kamera" hidden>
+        <h2 tabindex="-1">Arahkan plat ke dalam bingkai</h2>
+        <div class="bidikan"><video id="video" playsinline muted></video><div class="bingkai" aria-hidden="true"></div></div>
+        <div class="baris-tombol"><button type="button" class="tombol tombol-kuning" data-aksi="jepret">Ambil foto</button><button type="button" class="tombol tombol-garis" data-aksi="ulang">Batal</button></div>
+      </div>
+
+      <div class="layar" data-layar="proses" hidden>
+        <div class="dua">
+          <div class="foto foto-pindai"><img id="prosesFoto" alt="Foto yang sedang dibaca"><div class="pindai" aria-hidden="true"></div></div>
+          <div>
+            <h2 tabindex="-1" id="prosesJudul">Mengirim foto</h2>
+            <p id="prosesKet" role="status"></p>
+            <div class="marka" aria-hidden="true"><i id="prosesBatang"></i><svg class="marka-motor" id="prosesMotor" viewBox="0 0 64 44"><use href="#motor-samping"/></svg></div>
+            <button type="button" class="tombol tombol-garis" data-aksi="ulang">Batalkan</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="layar" data-layar="hasil" hidden>
+        <div class="dua dua-hasil">
+          <div class="bukti" id="hasilBukti">
+            <div class="foto"><img id="hasilFoto" alt="Foto yang dibaca"><svg id="hasilKotak" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+            <figure id="hasilPotong" class="bukti"><img class="potongan" alt="Potongan plat yang sudah diluruskan"><figcaption>Platnya setelah diluruskan. Cocokkan dengan hasil bacanya.</figcaption></figure>
+          </div>
+          <div class="bacaan">
+            <p class="yakin" id="hasilYakin"><i aria-hidden="true"></i><span></span></p>
+            <p class="plat plat-besar" id="hasilPlat"></p>
+            <h2 tabindex="-1" id="hasilDaerah"></h2>
+            <p class="provinsi" id="hasilProvinsi"></p>
+            <dl class="rincian" id="hasilRincian"></dl>
+            <div class="baris-tombol">
+              <button type="button" class="tombol tombol-kuning" data-aksi="ulang">Baca plat lain</button>
+              <button type="button" class="tombol tombol-garis" data-aksi="salin">Salin nomor</button>
+              <button type="button" class="tombol tombol-garis" data-aksi="betulkan">Betulkan</button>
+            </div>
+          </div>
+        </div>
+        <div class="lainnya" id="hasilLain" hidden></div>
+        <details class="mentah"><summary>Lihat JSON dari API</summary><pre tabindex="0"><code id="hasilJson"></code></pre></details>
+      </div>
+
+      <div class="layar" data-layar="gagal" hidden>
+        <div class="dua">
+          <div class="foto" id="gagalFotoBungkus"><img id="gagalFoto" alt="Foto yang gagal dibaca"></div>
+          <div>
+            <h2 tabindex="-1" id="gagalJudul"></h2>
+            <p id="gagalKet"></p>
+            <div class="baris-tombol"><button type="button" class="tombol tombol-kuning" data-aksi="ulang">Pakai foto lain</button><button type="button" class="tombol tombol-garis" data-aksi="coba-lagi">Coba lagi</button><button type="button" class="tombol tombol-garis" data-aksi="ketik">Ketik nomornya</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="layar" data-layar="ketik" hidden>
+        <h2 tabindex="-1">Ketik nomor platnya</h2>
+        <form id="formKetik" novalidate>
+          <label for="inputPlat">Nomor plat, misalnya BK 4272 AMQ</label>
+          <div class="plat plat-input"><input id="inputPlat" name="plate" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="BK 4272 AMQ" aria-describedby="ketikKet"></div>
+          <p id="ketikKet" class="petunjuk" role="status"></p>
+          <div class="baris-tombol"><button type="submit" class="tombol tombol-kuning">Cari asalnya</button><button type="button" class="tombol tombol-garis" data-aksi="ulang">Kembali</button></div>
+        </form>
+      </div>
+
+      <div class="jatuhkan" aria-hidden="true">Lepas fotonya di sini</div>
+    </div>
+    <div class="kamera-jalan" id="kameraJalan" aria-hidden="true">
+      <svg viewBox="0 0 120 84"><path d="M60 0v22" stroke="#8a979c" stroke-width="8"/><g class="kamera-badan"><rect x="16" y="20" width="84" height="46" rx="20" fill="#f4f6f3"/><path d="M16 46h84c0 12-9 20-20 20H36c-11 0-20-8-20-20z" fill="#12201c" opacity=".08"/><path d="M26 16h68c4 0 6 3 6 6v4H20v-4c0-3 2-6 6-6z" fill="#1c6b50"/><circle cx="60" cy="43" r="18" fill="#2a3135"/><circle cx="60" cy="43" r="13.500" fill="#dff0f4"/><g class="kamera-mata"><circle cx="60" cy="43" r="7.500" fill="#23282b"/><circle cx="57" cy="40" r="2.400" fill="#fff"/></g><circle class="kamera-rec" cx="90" cy="34" r="3.200" fill="#ff5b45"/></g></svg>
+    </div>
+    <div class="lampu" id="lampu" aria-hidden="true"><b></b><b></b><b></b><span id="hitung">12</span></div>
+  </div>
+
+  <div class="jalan" id="jalan" aria-hidden="true"><div class="aspal"></div><div class="rombongan" id="rombongan"></div><div class="bidik" id="bidik"><i></i><span></span></div></div>
+
+  <input type="file" id="fileFoto" accept="image/jpeg,image/png,image/webp,image/*" hidden>
+  <input type="file" id="fileKamera" accept="image/*" capture="environment" hidden>
+</section>
+
+<section class="riwayat" id="riwayat" hidden aria-labelledby="judulRiwayat">
+  <div class="wadah"><h2 id="judulRiwayat">Terakhir kamu baca</h2><ul id="daftarRiwayat"></ul><p>Daftar ini hanya tersimpan di perangkatmu. <button type="button" class="tautan" id="hapusRiwayat">Hapus semua</button></p></div>
+</section>
+
+<section class="peta" id="peta" aria-labelledby="judulPeta">
+  <div class="wadah">
+    <div class="peta-kepala">
+      <h2 id="judulPeta">{{.Total}} kode plat, dari Aceh sampai Merauke</h2>
+      <p>Huruf depan plat menunjukkan tempat kendaraan didaftarkan. Pilih pulau untuk mendekat, atau cari nama kotanya.</p>
+      <label class="cari"><span class="sr">Cari kode atau kota</span><input type="search" id="cariKode" placeholder="Cari kode atau kota, misalnya Jember" autocomplete="off"></label>
+    </div>
+    <div class="pulau" id="pilihPulau" role="group" aria-label="Pilih pulau"><button type="button" aria-pressed="true" data-pulau="">Semua</button>{{range .Islands}}<button type="button" aria-pressed="false" data-pulau="{{.Name}}">{{.Name}} <small>{{len .Areas}}</small></button>{{end}}</div>
+  </div>
+  <div class="laut" id="laut"><svg id="petaSvg" role="group" aria-label="Peta kode plat Indonesia" data-sumber="{{asset "img/peta.json"}}"></svg><div class="kartu-kode" id="kartuKode" role="status" hidden></div></div>
+  <div class="wadah">
+    <details class="daftar-kode"><summary>Lihat semua kode sebagai daftar</summary>
+      <div class="daftar-isi">{{range .Islands}}<section><h3>{{.Name}}</h3><ul>{{range .Areas}}<li><span class="plat plat-kecil" data-warna="putih">{{.Code}}</span><div><b>{{.Name}}</b><span>{{join .Covers ", "}}</span></div></li>{{end}}</ul></section>{{end}}</div>
+    </details>
+  </div>
+</section>
+
+<section class="cara" id="cara" aria-labelledby="judulCara">
+  <div class="wadah">
+    <h2 id="judulCara">Yang terjadi setelah foto dikirim</h2>
+    <p class="cara-pembuka">Empat langkah, dan setiap langkah bisa kamu lihat sendiri. Setelah kamu membaca satu foto, gambar di bawah ikut berganti memakai fotomu.</p>
+    <div class="rute" id="rute">
+      <div class="rute-jalan" aria-hidden="true"><i></i><svg class="rute-motor" viewBox="0 0 64 44"><use href="#motor-samping"/></svg></div>
+      <ol>
+        <li><div class="demo demo-cari" id="demoCari"><img src="{{asset "img/contoh-2.jpg"}}" alt="" loading="lazy"><span class="demo-kotak"></span></div><h3>Cari platnya</h3><p>Detektor YOLOv8 yang dilatih dengan foto plat Indonesia menandai letak plat, walau fotonya ramai.</p></li>
+        <li><div class="demo demo-lurus" id="demoLurus"><span class="plat plat-besar" data-warna="hitam"><span class="plat-nomor">AG 2765 RBS</span><span class="plat-masa">06.22</span></span></div><h3>Luruskan</h3><p>Posisi huruf dipakai untuk memutar dan menarik plat yang miring sampai tegak.</p></li>
+        <li><div class="demo demo-baca" id="demoBaca"></div><h3>Baca bergantian</h3><p>Tiga model membaca plat yang sama lalu saling memeriksa. Huruf di tempat angka langsung ketahuan salah.</p></li>
+        <li><div class="demo demo-asal" id="demoAsal"><svg viewBox="0 0 120 120" aria-hidden="true"><ellipse class="riak" cx="60" cy="98" rx="30" ry="9"/><ellipse class="riak r2" cx="60" cy="98" rx="30" ry="9"/><path class="pin" d="M60 16c19 0 32 14 32 31 0 24-32 51-32 51S28 71 28 47c0-17 13-31 32-31z"/><circle class="pin-mata" cx="60" cy="47" r="13"/></svg><b>AG</b></div><h3>Cocokkan asalnya</h3><p>Kode depan dan huruf seri menunjuk ke daerah dan kantor Samsat tempat kendaraan terdaftar.</p></li>
+      </ol>
+    </div>
+    {{template "akurasi" .}}
+    <p class="kredit">Foto contoh: <a href="https://commons.wikimedia.org/wiki/File:Two_Microbuses_at_IKEA_Padalarang.jpg" rel="noopener">NFarras</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.id" rel="noopener">CC BY-SA 4.0</a>), <a href="https://commons.wikimedia.org/wiki/File:Chevrolet_Aveo_(T250)_hatchback_in_Telanai_Indah_Estate_-_Jambi_City,_JA_(front).jpg" rel="noopener">Firzafp</a> dan <a href="https://commons.wikimedia.org/wiki/File:2017_Suzuki_APV_Arena_GL.jpg" rel="noopener">Haysnawri10</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.id" rel="noopener">CC BY 4.0</a>), dikecilkan dari Wikimedia Commons. Garis pantai: Natural Earth.</p>
+  </div>
+</section>
+
+<section class="pengembang" aria-labelledby="judulApi">
+  <div class="wadah dua-kolom">
+    <div><h2 id="judulApi">Bisa dipanggil dari aplikasimu</h2><p>Satu alamat, satu field gambar, jawabannya JSON. Cocok untuk aplikasi parkir, bengkel, atau tugas kuliah.</p><a class="tombol tombol-gelap" href="/docs">Buka dokumentasi API</a></div>
+    <div class="terminal"><pre><code><span class="abu">$</span> curl -F "image=@plat.jpg" \
+    {{.Origin}}/detect
+<span id="ketikJson"></span></code></pre></div>
+  </div>
+</section>
+
+<svg class="sr" aria-hidden="true"><symbol id="motor-samping" viewBox="0 0 64 44"><circle class="roda" cx="13" cy="34" r="8.500" fill="#2a3135"/><circle cx="13" cy="34" r="3.500" fill="#c9d2d4"/><circle class="roda" cx="51" cy="34" r="8.500" fill="#2a3135"/><circle cx="51" cy="34" r="3.500" fill="#c9d2d4"/><path d="M6 25c2-6 8-8 14-8h10l4 8h8l4-14h5l-3 13c-5 1-8 4-9 9H23c-1-6-5-9-10-9z" fill="#e0604c"/><path d="M12 17h17c2 0 3 3 1 4H14c-3 0-4-4-2-4z" fill="#23292d"/><path d="M19 17c0-8 3-12 8-12s7 3 8 8l8 1" fill="none" stroke="#3f7fa6" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 18l8 5-1 7" fill="none" stroke="#3c4f63" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="29" cy="4" r="6.500" fill="#f7c63d"/><path d="M30 2h6v4h-6z" fill="#fff" opacity=".6"/></symbol></svg>
+<script type="application/json" id="dataWilayah">{{.Areas}}</script>
+{{end}}
+
+{{define "scripts"}}
+<script src="{{asset "js/kendaraan.js"}}" defer></script>
+<script src="{{asset "js/panggung.js"}}" defer></script>
+<script src="{{asset "js/baca.js"}}" defer></script>
+<script src="{{asset "js/peta.js"}}" defer></script>
+{{end}}
+
+{{define "akurasi"}}
+    <div class="angka">
+      <div>
+        <h3>Seberapa sering bacaannya benar</h3>
+        <p>Diuji pada 175 foto kendaraan di jalan dan 597 plat yang sengaja sulit: buram, miring, pudar, atau terpotong. Dihitung benar hanya kalau seluruh nomornya sama persis.</p>
+        <p>Kalau tandanya kuning atau merah, cocokkan dulu dengan potongan platnya.</p>
+        <small>Foto uji dari Wikimedia Commons dan <a href="https://doi.org/10.17632/j3256db3fz.1" rel="noopener">INDO-ALPR</a> (Institut Teknologi Sepuluh Nopember, CC BY 4.0). Plat ujinya tidak ikut dipakai saat pembacanya dilatih ulang.</small>
+      </div>
+      <dl class="batang">
+        <div><dt><span>Foto kendaraan di jalan</span> <b>98,9%</b></dt><dd><i style="--n:98.9"></i></dd></div>
+        <div><dt><span>Plat sulit yang bacaannya bertanda hijau</span> <b>96,2%</b></dt><dd><i style="--n:96.2"></i></dd></div>
+        <div><dt><span>Semua plat sulit</span> <b>80,1%</b></dt><dd><i style="--n:80.1"></i></dd></div>
+      </dl>
+    </div>
+{{end}}
