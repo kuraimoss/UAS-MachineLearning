@@ -23,7 +23,10 @@ func New(cfg config.Config, eng Engine) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	offices := samsat.New(cfg.SamsatFirestoreBaseURL, cfg.SamsatFirestoreAPIKey, cfg.ScrapeTimeout)
+	offices := samsat.New(samsat.Config{
+		BaseURL: cfg.SamsatFirestoreBaseURL, APIKey: cfg.SamsatFirestoreAPIKey,
+		Wait: cfg.ScrapeTimeout, CacheFile: cfg.SamsatCacheFile,
+	})
 	detect := service.NewDetectService(eng, offices, cfg.MinPlateConfidence)
 	h := handler.New(cfg.MaxUploadBytes, detect, eng.Status)
 

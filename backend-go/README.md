@@ -10,7 +10,7 @@ internal/config       konfigurasi dari environment atau .env, semuanya punya baw
 internal/engine       menjaga worker Python tetap hidup dan mengirim foto kepadanya
 internal/service      menyusun jawaban: hasil baca, daerah, dan Samsat
 internal/region       61 kode wilayah dan perkiraan jenis kendaraan (tanpa internet)
-internal/samsat       pencarian kantor Samsat di samsat.info, disimpan 24 jam
+internal/samsat       pencarian kantor Samsat di samsat.info, disimpan 30 hari
 internal/httpapi      unggah foto, batas laju, header keamanan, bentuk jawaban
 internal/handler      halaman web dan endpoint
 web/                  template, gaya, skrip, font, dan gambar
@@ -52,7 +52,8 @@ Semua opsional.
 | `MAX_UPLOAD_MB` | `15` | Ukuran foto maksimum |
 | `DETECT_PER_MINUTE`, `LOOKUP_PER_MINUTE` | `30`, `90` | Batas per alamat IP; `0` berarti tanpa batas |
 | `MIN_PLATE_CONFIDENCE` | `0` | Tolak plat dengan `detection_confidence` di bawah ini |
-| `SCRAPE_TIMEOUT_SECONDS` | `6` | Batas menunggu samsat.info |
+| `SCRAPE_TIMEOUT_SECONDS` | `2` | Batas menunggu samsat.info; kalau lewat, hasil dikirim dulu dan pencariannya diteruskan di belakang |
+| `SAMSAT_CACHE_FILE` | folder cache pengguna | Simpanan kantor Samsat yang pernah dicari |
 | `SAMSAT_FIRESTORE_API_KEY` | kosong | Hanya kalau samsat.info mulai mewajibkannya |
 
 ## API

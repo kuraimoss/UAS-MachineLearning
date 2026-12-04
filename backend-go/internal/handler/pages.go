@@ -152,6 +152,7 @@ func (p *Pages) NotFound(w http.ResponseWriter, r *http.Request) {
 func (p *Pages) Static() http.Handler {
 	files := http.StripPrefix("/static/", http.FileServerFS(noListing{os.DirFS(filepath.Join(p.dir, "static"))}))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*") // gambar dan font ini memang untuk umum
 		if r.URL.Query().Has("v") || strings.HasPrefix(r.URL.Path, "/static/fonts/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		} else {

@@ -1,7 +1,12 @@
 // Package samsat mencari kantor Samsat dari kode plat lewat data samsat.info.
 //
 // Yang dikirim keluar hanya kode wilayah dan satu huruf seri (misalnya BK dan A),
-// bukan nomor plat lengkap. Hasilnya disimpan di memori karena jarang berubah.
+// bukan nomor plat lengkap.
+//
+// samsat.info biasanya menjawab dalam 0,3 detik, tetapi sesekali macet. Karena itu
+// pencarian tidak pernah menahan hasil baca plat: percobaan kedua lewat sambungan
+// baru dimulai sebelum yang pertama menyerah, dan kalau tetap telat, pencarian
+// diteruskan di belakang supaya permintaan berikutnya langsung dapat jawabannya.
 package samsat
 
 import (
@@ -10,50 +15,90 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 )
 
 const (
-	Source  = "https://samsat.info"
-	hitTTL  = 24 * time.Hour
-	missTTL = time.Hour
+	Source = "https://samsat.info"
+
+	hitTTL  = 30 * 24 * time.Hour // alamat kantor jarang berubah
+	missTTL = 24 * time.Hour
 )
+
+// ErrSlow berarti jawabannya belum datang dalam batas tunggu; pencariannya tetap jalan.
+var ErrSlow = errors.New("samsat.info belum menjawab")
 
 // Office adalah kantor Samsat tempat kendaraan terdaftar.
 type Office struct {
-	Daerah        string
-	Provinsi      string
-	WilayahSamsat string
-	AlamatSamsat  string
+	Daerah        string `json:"daerah"`
+	Provinsi      string `json:"provinsi"`
+	WilayahSamsat string `json:"samsat"`
+	AlamatSamsat  string `json:"alamat"`
+}
+
+type Config struct {
+	BaseURL   string
+	APIKey    string
+	Wait      time.Duration   // batas menunggu jawaban sebelum hasil dikirim tanpa kantor Samsat
+	Attempts  []time.Duration // kapan tiap percobaan dimulai, dihitung dari awal
+	Limit     time.Duration   // batas seluruh pencarian, termasuk yang jalan di belakang
+	CacheFile string          // kosong berarti hanya disimpan di memori
 }
 
 type Client struct {
-	baseURL string
-	apiKey  string
-	http    *http.Client
-	now     func() time.Time
+	cfg   Config
+	warm  *http.Client // memakai ulang sambungan
+	fresh *http.Client // selalu sambungan baru, untuk percobaan ulang
+	now   func() time.Time
 
-	mu    sync.Mutex
-	cache map[string]entry
+	mu      sync.Mutex
+	cache   map[string]entry
+	flights map[string]*flight
 }
 
 type entry struct {
-	office  *Office // nil berarti tidak terdaftar di samsat.info
-	expires time.Time
+	Office *Office   `json:"kantor"` // nil berarti tidak terdaftar di samsat.info
+	At     time.Time `json:"waktu"`
 }
 
-func New(baseURL, apiKey string, timeout time.Duration) *Client {
-	return &Client{
-		baseURL: strings.TrimRight(baseURL, "/"), apiKey: apiKey,
-		http: &http.Client{Timeout: timeout}, now: time.Now, cache: map[string]entry{},
+type flight struct {
+	done   chan struct{}
+	office *Office
+	err    error
+}
+
+func New(cfg Config) *Client {
+	cfg.BaseURL = strings.TrimRight(cfg.BaseURL, "/")
+	if cfg.Wait <= 0 {
+		cfg.Wait = 2 * time.Second
 	}
+	if len(cfg.Attempts) == 0 {
+		cfg.Attempts = []time.Duration{0, 600 * time.Millisecond, 2 * time.Second}
+	}
+	if cfg.Limit <= 0 {
+		cfg.Limit = 12 * time.Second
+	}
+	base := http.DefaultTransport.(*http.Transport).Clone()
+	base.IdleConnTimeout = 20 * time.Second // sambungan yang lama menganggur sering sudah putus diam-diam
+	once := base.Clone()
+	once.DisableKeepAlives = true
+	c := &Client{
+		cfg: cfg, now: time.Now, cache: map[string]entry{}, flights: map[string]*flight{},
+		warm: &http.Client{Transport: base}, fresh: &http.Client{Transport: once},
+	}
+	c.load()
+	return c
 }
 
-// Lookup mengembalikan nil tanpa error kalau wilayahnya tidak ada di samsat.info.
+// Lookup mengembalikan nil tanpa error kalau wilayahnya tidak ada di samsat.info,
+// dan ErrSlow kalau jawabannya belum datang.
 func (c *Client) Lookup(ctx context.Context, prefix, suffix string) (*Office, error) {
 	prefix, suffix = strings.ToUpper(prefix), strings.ToUpper(suffix)
 	letter := seriesLetter(prefix, suffix)
@@ -63,40 +108,99 @@ func (c *Client) Lookup(ctx context.Context, prefix, suffix string) (*Office, er
 	key := prefix + "/" + letter
 
 	c.mu.Lock()
-	cached, ok := c.cache[key]
+	known, ok := c.cache[key]
+	if ok && c.now().Sub(known.At) < ttl(known) {
+		c.mu.Unlock()
+		return known.Office, nil
+	}
+	f := c.flights[key]
+	if f == nil {
+		f = &flight{done: make(chan struct{})}
+		c.flights[key] = f
+		go c.search(key, prefix, letter, f)
+	}
 	c.mu.Unlock()
-	if ok && c.now().Before(cached.expires) {
-		return cached.office, nil
+	if ok {
+		return known.Office, nil // data lama dipakai dulu, yang baru menyusul di belakang
 	}
 
-	office, err := c.fetch(ctx, prefix, letter)
-	if err != nil {
-		if ok {
-			return cached.office, nil // data lama lebih berguna daripada kosong
-		}
-		return nil, err
+	wait := time.NewTimer(c.cfg.Wait)
+	defer wait.Stop()
+	select {
+	case <-f.done:
+		return f.office, f.err
+	case <-wait.C:
+		return nil, ErrSlow
+	case <-ctx.Done():
+		return nil, ctx.Err()
 	}
-	ttl := hitTTL
-	if office == nil {
-		ttl = missTTL
-	}
-	c.mu.Lock()
-	c.cache[key] = entry{office, c.now().Add(ttl)}
-	c.mu.Unlock()
-	return office, nil
 }
 
-func (c *Client) fetch(ctx context.Context, prefix, letter string) (*Office, error) {
-	target := c.baseURL + "/nopol/" + url.PathEscape(prefix) + "/belakang/" + url.PathEscape(letter)
+func ttl(e entry) time.Duration {
+	if e.Office == nil {
+		return missTTL
+	}
+	return hitTTL
+}
+
+// search menjalankan beberapa percobaan yang saling mendahului dan menyimpan jawaban pertama.
+func (c *Client) search(key, prefix, letter string, f *flight) {
+	ctx, cancel := context.WithTimeout(context.Background(), c.cfg.Limit)
+	defer cancel()
+
+	type answer struct {
+		office *Office
+		err    error
+	}
+	answers := make(chan answer, len(c.cfg.Attempts))
+	for i, start := range c.cfg.Attempts {
+		client := c.fresh
+		if i == 0 {
+			client = c.warm
+		}
+		go func() {
+			select {
+			case <-time.After(start):
+				office, err := c.fetch(ctx, client, prefix, letter)
+				answers <- answer{office, err}
+			case <-ctx.Done():
+				answers <- answer{nil, ctx.Err()}
+			}
+		}()
+	}
+	var got answer
+	for range c.cfg.Attempts {
+		if got = <-answers; got.err == nil {
+			break
+		}
+	}
+
+	c.mu.Lock()
+	f.office, f.err = got.office, got.err
+	delete(c.flights, key)
+	if got.err == nil {
+		c.cache[key] = entry{got.office, c.now()}
+	}
+	close(f.done)
+	c.mu.Unlock()
+	if got.err == nil {
+		c.save()
+	} else {
+		slog.Warn("pencarian samsat gagal", "kunci", key, "error", got.err.Error())
+	}
+}
+
+func (c *Client) fetch(ctx context.Context, client *http.Client, prefix, letter string) (*Office, error) {
+	target := c.cfg.BaseURL + "/nopol/" + url.PathEscape(prefix) + "/belakang/" + url.PathEscape(letter)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("User-Agent", "plat-detection/2.0")
-	if c.apiKey != "" {
-		req.Header.Set("X-Goog-Api-Key", c.apiKey)
+	if c.cfg.APIKey != "" {
+		req.Header.Set("X-Goog-Api-Key", c.cfg.APIKey)
 	}
-	resp, err := c.http.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -127,6 +231,44 @@ func (c *Client) fetch(ctx context.Context, prefix, letter string) (*Office, err
 		return nil, nil
 	}
 	return office, nil
+}
+
+func (c *Client) load() {
+	if c.cfg.CacheFile == "" {
+		return
+	}
+	raw, err := os.ReadFile(c.cfg.CacheFile)
+	if err != nil {
+		return
+	}
+	saved := map[string]entry{}
+	if err := json.Unmarshal(raw, &saved); err != nil {
+		slog.Warn("simpanan samsat rusak dan diabaikan", "error", err.Error())
+		return
+	}
+	c.cache = saved
+}
+
+// save menulis ke berkas sementara lalu mengganti nama, jadi tidak pernah setengah jadi.
+func (c *Client) save() {
+	if c.cfg.CacheFile == "" {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	raw, err := json.Marshal(c.cache)
+	if err == nil {
+		err = os.MkdirAll(filepath.Dir(c.cfg.CacheFile), 0o755)
+	}
+	if err == nil {
+		err = os.WriteFile(c.cfg.CacheFile+".baru", raw, 0o644)
+	}
+	if err == nil {
+		err = os.Rename(c.cfg.CacheFile+".baru", c.cfg.CacheFile)
+	}
+	if err != nil {
+		slog.Warn("simpanan samsat gagal ditulis", "error", err.Error())
+	}
 }
 
 // lastLetter memuat kode wilayah yang daerahnya ditentukan huruf seri terakhir;

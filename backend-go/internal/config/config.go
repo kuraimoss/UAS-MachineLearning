@@ -30,6 +30,7 @@ type Config struct {
 
 	SamsatFirestoreAPIKey  string
 	SamsatFirestoreBaseURL string
+	SamsatCacheFile        string
 }
 
 // Load membaca konfigurasi dari environment. Berkas .env di folder kerja ikut
@@ -50,10 +51,11 @@ func Load() Config {
 		EngineTimeout:          time.Duration(envInt("YOLO_TIMEOUT_SECONDS", 45)) * time.Second,
 		DetectPerMinute:        envInt("DETECT_PER_MINUTE", 30),
 		LookupPerMinute:        envInt("LOOKUP_PER_MINUTE", 90),
-		ScrapeTimeout:          time.Duration(envInt("SCRAPE_TIMEOUT_SECONDS", 6)) * time.Second,
+		ScrapeTimeout:          time.Duration(envInt("SCRAPE_TIMEOUT_SECONDS", 2)) * time.Second,
 		MinPlateConfidence:     envFloat("MIN_PLATE_CONFIDENCE", 0.0),
 		SamsatFirestoreAPIKey:  os.Getenv("SAMSAT_FIRESTORE_API_KEY"),
 		SamsatFirestoreBaseURL: envOr("SAMSAT_FIRESTORE_BASE_URL", "https://firestore.googleapis.com/v1/projects/informasisamsat/databases/(default)/documents"),
+		SamsatCacheFile:        envOr("SAMSAT_CACHE_FILE", defaultCacheFile()),
 	}
 }
 
@@ -78,6 +80,15 @@ func defaultPython(script string) string {
 		}
 	}
 	return "python3"
+}
+
+// defaultCacheFile berada di folder cache pengguna, di luar project.
+func defaultCacheFile() string {
+	dir, err := os.UserCacheDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(dir, "plat-detection", "samsat.json")
 }
 
 func absolute(path string) string {

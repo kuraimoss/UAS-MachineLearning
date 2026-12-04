@@ -171,7 +171,7 @@
       if (x.status === 200 && balas?.status === "success") {
         maju(1);
         hasil = balas;
-        setTimeout(() => { if (no === giliran) { tampilkanHasil(0); simpan(balas.data.plate, balas.data.vehicle_region); umumkan(); } }, 260);
+        setTimeout(() => { if (no === giliran) { tampilkanHasil(0); simpan(balas.data.plate, balas.data.vehicle_region); umumkan(); susulkan(); } }, 260);
         return;
       }
       const e = balas?.error || {};
@@ -210,10 +210,44 @@
     wadah.setAttribute("aria-label", `Nomor plat ${p.formatted}`);
   }
 
+  function tampilkanRincian(p) {
+    const r = p.vehicle_region;
+    $("hasilDaerah").textContent = r?.daerah || p.area?.name || "Daerahnya belum dikenal";
+    $("hasilProvinsi").textContent = r?.provinsi || p.area?.province || "";
+    const baris = [];
+    if (r?.wilayah_samsat) {
+      const peta = el("a", { href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${r.wilayah_samsat} ${r.alamat_samsat}`)}`, target: "_blank", rel: "noopener", textContent: "Buka di peta" });
+      baris.push(["Samsat", el("span", {}, r.wilayah_samsat, el("br"), el("span", { textContent: `${r.alamat_samsat} ` }), peta)]);
+    }
+    if (p.area) baris.push([`Kode ${p.area.code}`, p.area.covers.join(", ")]);
+    if (p.type) baris.push(["Jenis plat", `${p.type.label}${p.type.electric ? ", listrik" : ""}`]);
+    if (p.category) baris.push(["Kendaraan", `${p.category.label} (perkiraan dari nomornya)`]);
+    if (p.valid_until) baris.push(["Berlaku sampai", el("span", {}, p.valid_until.label, p.valid_until.expired ? el("span", { className: "lewat", textContent: "sudah lewat" }) : null)]);
+    if (p.alternatives?.length && p.confidence < 0.9) baris.push(["Mungkin juga", p.alternatives.join(" atau ")]);
+    $("hasilRincian").replaceChildren(...baris.flatMap(([k, v]) => [el("dt", { textContent: k }), el("dd", {}, v)]));
+  }
+
+  // samsat.info sesekali telat, dan hasil baca tidak menunggunya. Kantornya disusulkan di sini.
+  function susulkan() {
+    const milik = hasil, kurang = (milik.data.plates || []).filter((p) => p.area && p.components.suffix && !p.vehicle_region);
+    if (!kurang.length) return;
+    setTimeout(async () => {
+      for (const p of kurang) {
+        try {
+          const r = (await (await fetch(`/lookup?plate=${encodeURIComponent(p.raw)}`)).json()).data?.vehicle_region;
+          if (!r) continue;
+          p.vehicle_region = r;
+          if (p.raw === milik.data.plate.raw) { milik.data.vehicle_region = r; simpan(milik.data.plate, r); }
+        } catch { return; }
+      }
+      if (hasil === milik && milik.aktif.vehicle_region) tampilkanRincian(milik.aktif);
+    }, 1500);
+  }
+
   function tampilkanHasil(indeks) {
     const { plates, plate } = hasil.data;
     const semua = plates?.length ? plates : [{ ...plate, vehicle_region: hasil.data.vehicle_region }];
-    const p = semua[indeks], r = p.vehicle_region;
+    const p = semua[indeks];
     const foto = !!(urlFoto && p.polygon);
     layar.hasil.querySelector(".dua").classList.toggle("tanpa-foto", !foto);
     $("hasilBukti").hidden = !foto;
@@ -231,20 +265,7 @@
     $("hasilYakin").querySelector("span").textContent = { hijau: `Yakin ${persen}%`, kuning: `Keyakinan ${persen}%, cek lagi hurufnya`, merah: `Masih ragu (${persen}%), cocokkan dengan fotonya` }[tingkat] || "";
 
     isiPlat($("hasilPlat"), p);
-    $("hasilDaerah").textContent = r?.daerah || p.area?.name || "Daerahnya belum dikenal";
-    $("hasilProvinsi").textContent = r?.provinsi || p.area?.province || "";
-
-    const baris = [];
-    if (r?.wilayah_samsat) {
-      const peta = el("a", { href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${r.wilayah_samsat} ${r.alamat_samsat}`)}`, target: "_blank", rel: "noopener", textContent: "Buka di peta" });
-      baris.push(["Samsat", el("span", {}, r.wilayah_samsat, el("br"), el("span", { textContent: `${r.alamat_samsat} ` }), peta)]);
-    }
-    if (p.area) baris.push([`Kode ${p.area.code}`, p.area.covers.join(", ")]);
-    if (p.type) baris.push(["Jenis plat", `${p.type.label}${p.type.electric ? ", listrik" : ""}`]);
-    if (p.category) baris.push(["Kendaraan", `${p.category.label} (perkiraan dari nomornya)`]);
-    if (p.valid_until) baris.push(["Berlaku sampai", el("span", {}, p.valid_until.label, p.valid_until.expired ? el("span", { className: "lewat", textContent: "sudah lewat" }) : null)]);
-    if (p.alternatives?.length && p.confidence < 0.9) baris.push(["Mungkin juga", p.alternatives.join(" atau ")]);
-    $("hasilRincian").replaceChildren(...baris.flatMap(([k, v]) => [el("dt", { textContent: k }), el("dd", {}, v)]));
+    tampilkanRincian(p);
 
     const lain = $("hasilLain");
     lain.hidden = semua.length < 2;
