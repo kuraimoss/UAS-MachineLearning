@@ -1,0 +1,6 @@
+# Tambahan untuk melatih ulang dan mengekspor model
+-r requirements.txt
+onnx>=1.16
+onnx2torch>=1.5
+torch>=2.2
+ultralytics>=8.2

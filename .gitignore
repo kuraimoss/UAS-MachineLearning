@@ -1,6 +1,9 @@
 # Go
 /backend-go/bin/
 /backend-go/tmp/
+/backend-go/plat-detection
+/backend-go/logs/
+/backend-go/.env
 
 # Python
 __pycache__/
@@ -16,9 +19,11 @@ venv/
 ENV/
 env/
 
+# Data uji dan model unduhan
+/backend-python/data/
+
 # OS / Editor
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
-

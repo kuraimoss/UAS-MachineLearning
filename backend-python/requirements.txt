@@ -1,8 +1,5 @@
-ultralytics>=8.2.0
-paddleocr==2.7.0.3
-paddlepaddle==2.6.2
-opencv-python==4.6.0.66
-opencv-contrib-python==4.6.0.66
-opencv-python-headless==4.6.0.66
-numpy==1.26.4
-Pillow>=10.0.0
+# Yang dibutuhkan untuk membaca plat
+numpy>=1.26
+onnxruntime>=1.19
+opencv-python-headless>=4.9
+Pillow>=10.0
