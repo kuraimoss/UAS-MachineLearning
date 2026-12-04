@@ -42,7 +42,7 @@ h1:focus,h2:focus{outline:none}
 /* Kepala */
 .atas{position:absolute;inset:0 0 auto;z-index:10}
 .atas .wadah{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:76px;width:min(1240px,100% - 40px)}
-.merek{display:flex;align-items:center;gap:12px;font-weight:800;font-size:1.08rem;text-decoration:none;letter-spacing:-.01em}
+.merek{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:800;font-size:1.08rem;text-decoration:none;letter-spacing:-.01em}
 .merek-plat{font:600 1.36rem/1 var(--cetak);background:#fbfcf9;border-radius:6px;padding:6px 9px 5px;box-shadow:inset 0 0 0 2px var(--tinta);letter-spacing:.04em;white-space:nowrap;transition:transform .35s var(--pegas)}
 .merek-plat b{font-weight:600;color:var(--merah)}
 .merek:hover .merek-plat{transform:rotate(-4deg) scale(1.05)}
@@ -78,9 +78,10 @@ h1:focus,h2:focus{outline:none}
 .plat-kecil{font-size:1.5rem}
 
 /* Kaki */
-.kaki{background:var(--aspal-tua);color:#eef2ef;margin-top:0;padding-bottom:30px;font-size:.96rem}
-.kaki .wadah{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 32px;padding-top:26px}
-.kaki-tautan{display:flex;flex-wrap:wrap;gap:4px 22px}
+.kaki{background:var(--aspal-tua);color:#eef2ef;margin-top:0;padding-bottom:20px;font-size:.96rem}
+.kaki .wadah{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 32px;padding-top:22px}
+.kaki-tautan{display:flex;flex-wrap:wrap;align-items:center;gap:0 22px}
+.kaki-tautan a{display:inline-flex;align-items:center;min-height:44px}
 .kaki-jalan{height:6px;margin-inline:0;overflow:hidden;position:relative;top:14px}
 .kaki-jalan i{position:absolute;inset:0 -120px 0 0;background:repeating-linear-gradient(90deg,var(--kuning) 0 60px,transparent 60px 120px);animation:marka 2.6s linear infinite}
 @keyframes marka{to{transform:translateX(-120px)}}
