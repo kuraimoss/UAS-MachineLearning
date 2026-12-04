@@ -93,16 +93,29 @@
     kirim(no);
   }
 
+  // Browser lama menolak opsi arah foto, dan Safari hanya bisa membuka HEIC lewat <img>.
+  async function buka(berkas) {
+    try {
+      const b = await createImageBitmap(berkas, { imageOrientation: "from-image" });
+      return { sumber: b, w: b.width, h: b.height, tutup: () => b.close() };
+    } catch {
+      const alamat = URL.createObjectURL(berkas), img = new Image();
+      img.src = alamat;
+      try { await img.decode(); } catch (e) { URL.revokeObjectURL(alamat); throw e; }
+      return { sumber: img, w: img.naturalWidth, h: img.naturalHeight, tutup: () => URL.revokeObjectURL(alamat) };
+    }
+  }
+
   async function kecilkan(berkas) {
-    const gambar = await createImageBitmap(berkas, { imageOrientation: "from-image" });
-    const skala = Math.min(1, SISI_MAKS / Math.max(gambar.width, gambar.height));
-    const kanvas = el("canvas", { width: Math.round(gambar.width * skala), height: Math.round(gambar.height * skala) });
+    const gambar = await buka(berkas);
+    const skala = Math.min(1, SISI_MAKS / Math.max(gambar.w, gambar.h));
+    const kanvas = el("canvas", { width: Math.round(gambar.w * skala), height: Math.round(gambar.h * skala) });
     const c = kanvas.getContext("2d");
     c.fillStyle = "#fff";
     c.fillRect(0, 0, kanvas.width, kanvas.height);
     c.imageSmoothingQuality = "high";
-    c.drawImage(gambar, 0, 0, kanvas.width, kanvas.height);
-    gambar.close();
+    c.drawImage(gambar.sumber, 0, 0, kanvas.width, kanvas.height);
+    gambar.tutup();
     return new Promise((ok, tolak) => kanvas.toBlob((b) => (b ? ok(b) : tolak(new Error("kosong"))), "image/jpeg", 0.9));
   }
 

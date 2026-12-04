@@ -1,5 +1,5 @@
 /* ---------- Panggung ---------- */
-.panggung{position:relative;overflow:clip;background:linear-gradient(#a4d0e5,#d3eaf0 46%,#e9f3ee 70%);padding-top:92px;isolation:isolate}
+.panggung{position:relative;overflow:hidden;overflow:clip;background:linear-gradient(#a4d0e5,#d3eaf0 46%,#e9f3ee 70%);padding-top:92px;isolation:isolate}
 .langit{position:absolute;inset:0;z-index:-2}
 .matahari{position:absolute;top:104px;right:7%;width:92px;height:92px;border-radius:50%;background:#fbdc7a;box-shadow:0 0 0 20px rgb(251 220 122/.28),0 0 0 46px rgb(251 220 122/.16);animation:napas 7s ease-in-out infinite}
 @keyframes napas{50%{transform:scale(1.06)}}
@@ -139,7 +139,7 @@
 .lampu span{font:600 1.75rem/1 var(--cetak);color:#ff7a66;min-height:1em}
 
 /* ---------- Jalan dan kendaraan ---------- */
-.jalan{position:relative;height:clamp(330px,30vw,440px);margin-top:-6px;overflow:clip;overflow-clip-margin:0;contain:layout style}
+.jalan{position:relative;height:clamp(330px,30vw,440px);margin-top:-6px;overflow:hidden;overflow:clip;overflow-clip-margin:0;contain:layout style}
 .aspal,.rombongan{position:absolute;inset:0}
 .aspal svg{width:100%;height:100%}
 .kendaraan{position:absolute;left:0;top:0;width:0;height:0;will-change:transform}
@@ -201,7 +201,7 @@
 .pulau button:hover{background:#fff}
 .pulau button[aria-pressed=true]{background:var(--rambu);color:#fff}
 .pulau small{font-size:.85em;opacity:.72;margin-left:3px}
-.laut{position:relative;height:clamp(340px,42vw,620px);margin-top:14px;overflow:clip}
+.laut{position:relative;height:clamp(340px,42vw,620px);margin-top:14px;overflow:hidden;overflow:clip}
 .laut>svg{mask-image:linear-gradient(transparent,#000 70px,#000 calc(100% - 50px),transparent)}
 .laut svg{width:100%;height:100%}
 .darat{fill:var(--darat)}

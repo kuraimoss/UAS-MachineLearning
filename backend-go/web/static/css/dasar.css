@@ -19,7 +19,7 @@
 }
 *,*::before,*::after{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--kertas);color:var(--tinta);font:400 17px/1.6 var(--huruf);overflow-x:clip;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--kertas);color:var(--tinta);font:400 17px/1.6 var(--huruf);overflow-x:hidden;overflow-x:clip;-webkit-font-smoothing:antialiased}
 h1,h2,h3,p,ul,ol,dl,dd,figure,pre{margin:0}
 ul,ol{padding:0;list-style:none}
 h1,h2,h3{line-height:1.12;text-wrap:balance}

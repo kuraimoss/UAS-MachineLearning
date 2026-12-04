@@ -80,7 +80,7 @@
     const tumpuk = [...acak(["mobil", "angkot", "truk", "bajaj", "pikap"]), ...acak(["mobil", "mobil", "angkot", "bajaj"])].reverse();
     const besar = () => tumpuk.pop() || "mobil";
     if (W < 620) {
-      const pendek = () => { const i = tumpuk.findLastIndex((j) => j !== "truk" && j !== "angkot"); return tumpuk.splice(i, 1)[0]; }; // barisan depan tidak menutupi yang di belakang
+      const pendek = () => { const i = tumpuk.findIndex((j) => j !== "truk" && j !== "angkot"); return tumpuk.splice(i, 1)[0]; }; // barisan depan tidak menutupi yang di belakang
       return [[[besar(), -0.46, 0.62], ["motor", 0.1, 0.68], [besar(), 0.56, 0.62], ["motor", -0.42, 1], [pendek(), 0.27, 1]],
               [["motor", -0.6, 0.67], [besar(), -0.04, 0.62], ["motor", 0.5, 0.68], [pendek(), -0.28, 1], ["motor", 0.42, 1]]][bulat(0, 1)];
     }
