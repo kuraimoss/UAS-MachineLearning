@@ -6,11 +6,16 @@
 
 Semua pendapat dijumlahkan sebagai log-peluang untuk tiap kandidat bacaan yang
 patuh pada tata nomor plat Indonesia, lalu diambil yang skornya tertinggi.
+
+Waktu dihabiskan hanya di tempat yang perlu: plat yang jelas cukup dibaca satu model
+kecil, yang belum meyakinkan ditanyakan ke model kedua, dan yang meragukan dibaca
+ulang dalam keadaan sedikit diputar dan diregangkan.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 
 import cv2
@@ -32,14 +37,14 @@ def session(path: Path | str, threads: int = 2) -> ort.InferenceSession:
     return ort.InferenceSession(str(path), opts, providers=["CPUExecutionProvider"])
 
 
-def letterbox(image: np.ndarray, size: int) -> tuple[np.ndarray, float, int, int]:
-    """Muat gambar ke bujur sangkar `size` tanpa mengubah perbandingannya."""
+def letterbox(image: np.ndarray, width: int, height: int) -> tuple[np.ndarray, float, int, int]:
+    """Muat gambar ke bidang `width` x `height` tanpa mengubah perbandingannya."""
     h, w = image.shape[:2]
-    scale = min(size / h, size / w)
+    scale = min(height / h, width / w)
     nw, nh = max(1, round(w * scale)), max(1, round(h * scale))
     interp = cv2.INTER_AREA if scale < 1 else cv2.INTER_LINEAR
-    canvas = np.full((size, size, 3), 114, np.uint8)
-    dx, dy = (size - nw) // 2, (size - nh) // 2
+    canvas = np.full((height, width, 3), 114, np.uint8)
+    dx, dy = (width - nw) // 2, (height - nh) // 2
     canvas[dy : dy + nh, dx : dx + nw] = cv2.resize(image, (nw, nh), interpolation=interp)
     return canvas, scale, dx, dy
 
@@ -48,8 +53,26 @@ def to_blob(image: np.ndarray) -> np.ndarray:
     return cv2.cvtColor(image, cv2.COLOR_BGR2RGB).transpose(2, 0, 1)[None].astype(np.float32) / 255.0
 
 
+@lru_cache(maxsize=32)
+def grid(width: int, height: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Titik tengah semua sel YOLO, stride tiap sel, dan bentuk kisi terkecilnya."""
+    points, strides = [], []
+    for s in (8, 16, 32):
+        xs, ys = np.meshgrid(np.arange(width // s) + 0.5, np.arange(height // s) + 0.5)
+        points.append(np.stack([xs.ravel(), ys.ravel()]))
+        strides.append(np.full(xs.size, s))
+    cells = np.array([1, 128, height // 32, width // 32], np.int64)
+    return np.concatenate(points, 1)[None].astype(np.float32), np.concatenate(strides)[None].astype(np.float32), cells
+
+
 class CharDetector:
-    """YOLO11n yang menandai tiap karakter pada potongan plat."""
+    """YOLO11n yang menandai tiap karakter pada potongan plat.
+
+    Tinggi masukannya mengikuti bentuk platnya, jadi tidak ada waktu yang habis untuk tepi
+    kosong (lihat tools/free_characters.py).
+    """
+
+    WIDTH = 640
 
     def __init__(self, path: Path | str, threads: int = 2, conf: float = 0.15, iou: float = 0.5):
         self.net = session(path, threads)
@@ -57,8 +80,11 @@ class CharDetector:
         self.conf, self.iou = conf, iou
 
     def __call__(self, image: np.ndarray) -> list[Char]:
-        canvas, scale, dx, dy = letterbox(image, 640)
-        out = self.net.run(None, {self.name: to_blob(canvas)})[0][0].T
+        h, w = image.shape[:2]
+        height = min(self.WIDTH, max(128, 32 * -(-h * self.WIDTH // (w * 32))))
+        canvas, scale, dx, dy = letterbox(image, self.WIDTH, height)
+        points, strides, cells = grid(self.WIDTH, height)
+        out = self.net.run(None, {self.name: to_blob(canvas), "points": points, "strides": strides, "cells": cells})[0][0].T
         best = out[:, 4:].max(1)
         out, best = out[best > self.conf], best[best > self.conf]
         if not len(out):
@@ -85,19 +111,25 @@ class SlotReader:
         return np.log(np.clip(probs, 1e-5, 1.0))
 
 
-def align_score(chars: list[Char], text: str, miss: float = -2.2, extra: float = -2.5) -> float:
-    """Cocokkan karakter terdeteksi dengan `text` (Needleman-Wunsch)."""
-    idx = [grammar.INDEX[c] for c in text]
-    row = np.arange(len(text) + 1) * miss
-    for ch in chars:
-        logp = np.log(np.clip(ch.probs, _FLOOR, 1.0))
-        skip = extra * min(1.0, float(ch.probs.max()) * 1.5)
-        new = np.empty_like(row)
-        new[0] = row[0] + skip
-        for j, k in enumerate(idx, 1):
-            new[j] = max(row[j - 1] + logp[k], row[j] + skip, new[j - 1] + miss)
-        row = new
-    return float(row[-1])
+class Aligner:
+    """Mencocokkan karakter terdeteksi dengan sebuah bacaan (Needleman-Wunsch)."""
+
+    MISS, EXTRA = -2.2, -2.5
+
+    def __init__(self, chars: list[Char]):
+        self.chars = [
+            (np.log(np.clip(ch.probs, _FLOOR, 1.0)).tolist(), self.EXTRA * min(1.0, float(ch.probs.max()) * 1.5)) for ch in chars
+        ]
+
+    def __call__(self, text: str) -> float:
+        idx = [grammar.INDEX[c] for c in text]
+        row = [j * self.MISS for j in range(len(idx) + 1)]
+        for logp, skip in self.chars:
+            new = [row[0] + skip]
+            for j, k in enumerate(idx, 1):
+                new.append(max(row[j - 1] + logp[k], row[j] + skip, new[j - 1] + self.MISS))
+            row = new
+        return row[-1]
 
 
 def chars_as_slots(chars: list[Char]) -> np.ndarray:
@@ -130,49 +162,64 @@ def crop_variants(image: np.ndarray, line: Line | None) -> list[np.ndarray]:
     return [image, warp(image, line_quad(line)), warp(image, line_quad(line, 1.25, 0.4, 0.75))]
 
 
-def rotate(image: np.ndarray, degrees: float) -> tuple[np.ndarray, np.ndarray]:
-    """Putar tanpa memotong sudutnya; kembalikan juga matriks kebalikannya."""
+def reframe(image: np.ndarray, degrees: float, stretch: float = 1.0) -> tuple[np.ndarray, np.ndarray]:
+    """Putar lalu regangkan mendatar tanpa memotong sudutnya; kembalikan juga matriks kebalikannya."""
     h, w = image.shape[:2]
     matrix = cv2.getRotationMatrix2D((w / 2, h / 2), degrees, 1.0)
     cos, sin = abs(matrix[0, 0]), abs(matrix[0, 1])
-    nw, nh = int(h * sin + w * cos), int(h * cos + w * sin)
-    matrix[:, 2] += (nw - w) / 2, (nh - h) / 2
-    turned = cv2.warpAffine(image, matrix, (nw, nh), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-    return turned, cv2.invertAffineTransform(matrix)
+    nw, nh = max(8, int((h * sin + w * cos) * stretch)), int(h * cos + w * sin)
+    matrix[:, 2] -= (w / 2, h / 2)
+    matrix[0] *= stretch
+    matrix[:, 2] += (nw / 2, nh / 2)
+    moved = cv2.warpAffine(image, matrix, (nw, nh), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    return moved, cv2.invertAffineTransform(matrix)
 
 
 class PlateReader:
-    """Gabungan semua pembaca. Bobotnya disetel pada data pantau (tools/evaluate.py)."""
+    """Gabungan semua pembaca. Bobot dan batasnya disetel pada data pantau (tools/evaluate.py)."""
 
+    OWN_WEIGHT = 0.75  # bobot model Indonesia saat model global ikut ditanya
     CHAR_WEIGHT = 0.35
     PRIOR_WEIGHT = 1.0
-    # Skor diubah menjadi peluang dengan suhu ini.
-    TEMPERATURE = 1.6
-    # Bacaan yang meragukan dibaca lagi dari sudut lain, lalu diambil suara terbanyak.
-    DOUBTFUL = 0.35
-    ANGLES = ((-9, 9), (-25, 25))
+    TEMPERATURE = 1.0  # mengubah skor menjadi peluang
+    SURE = 0.7  # di atas ini model global tidak menambah ketepatan, hanya waktu
+    DOUBTFUL = 0.35  # di bawah ini plat dibaca lagi dari pandangan lain
+    VIEWS = ((-6, 1.0), (12, 1.0), (0, 1.25), (0, 0.8))  # putaran dan regangan saat dibaca ulang
 
-    def __init__(self, chars: Path | str, slots: list[tuple[Path | str, float]], threads: int = 2):
+    def __init__(self, chars: Path | str, own: Path | str, world: Path | str, threads: int = 2):
         self.chars = CharDetector(chars, threads)
-        self.slots = [(SlotReader(path, threads), weight) for path, weight in slots]
+        self.own = SlotReader(own, threads)
+        self.world = SlotReader(world, threads)
 
     def read(self, image: np.ndarray) -> Reading:
-        seen = [self._read(image, None)]
-        best = seen[0]
-        for angles in self.ANGLES:
-            if best.confidence >= (self.DOUBTFUL if len(seen) == 1 else 0.15):
-                break
-            seen += [self._read(*rotate(image, degrees)) for degrees in angles]
-            best = vote(seen)
-        return best
+        return self.again(self.glance(image))
 
-    def _read(self, image: np.ndarray, back: np.ndarray | None) -> Reading:
+    def glance(self, image: np.ndarray) -> Reading:
+        """Baca sekali. Model global yang berat hanya ditanya kalau model Indonesia belum yakin."""
         line = main_line(self.chars(image))
         variants = crop_variants(image, line)
-        tables = [(slot(variants), weight) for slot, weight in self.slots]
-        reading = fuse(tables, line, self.CHAR_WEIGHT, self.PRIOR_WEIGHT, self.TEMPERATURE)
-        reading.image, reading.back = image, back
+        own = self.own(variants)
+        reading = self._fuse([(own, 1.0)], line)
+        if reading.confidence < self.SURE:
+            reading = self._fuse([(own, self.OWN_WEIGHT), (self.world(variants), 1 - self.OWN_WEIGHT)], line)
+        reading.image = image
         return reading
+
+    def again(self, first: Reading) -> Reading:
+        """Baca ulang yang meragukan dari pandangan lain dengan model ringan, lalu ambil suara terbanyak."""
+        if first.confidence >= self.DOUBTFUL:
+            return first
+        seen = [first]
+        for degrees, stretch in self.VIEWS:
+            image, back = reframe(first.image, degrees, stretch)
+            line = main_line(self.chars(image))
+            reading = self._fuse([(self.own(crop_variants(image, line)), 1.0)], line)
+            reading.image, reading.back = image, back
+            seen.append(reading)
+        return vote(seen)
+
+    def _fuse(self, tables: list[tuple[np.ndarray, float]], line: Line | None) -> Reading:
+        return fuse(tables, line, self.CHAR_WEIGHT, self.PRIOR_WEIGHT, self.TEMPERATURE)
 
 
 def vote(readings: list[Reading]) -> Reading:
@@ -203,15 +250,18 @@ def fuse(
     if line is not None:
         pool.update(grammar.candidates(chars_as_slots(line.chars))[:6])
 
-    scored = []
-    for text in pool:
-        score = grammar.slot_score(mixed, text) + prior_weight * grammar.prior(text)
-        if line is not None:
-            score += char_weight * align_score(line.chars, text)
-        scored.append((score, text))
-    scored.sort(reverse=True)
-    scores = np.array([s for s, _ in scored[:24]])
-    weights = np.exp((scores - scores[0]) / temperature)
+    def score(text: str) -> float:
+        return grammar.slot_score(mixed, text) + prior_weight * grammar.prior(text)
+
+    scores = {text: score(text) for text in pool}
+    for text in grammar.lookalikes(mixed, max(scores, key=scores.get)):
+        scores.setdefault(text, score(text))
+    if line is not None:
+        match = Aligner(line.chars)
+        scores = {text: s + char_weight * match(text) for text, s in scores.items()}
+    scored = sorted(((s, text) for text, s in scores.items()), reverse=True)
+    top = np.array([s for s, _ in scored[:24]])
+    weights = np.exp((top - top[0]) / temperature)
     weights /= weights.sum()
     ranked = [(text, float(p)) for (_, text), p in zip(scored, weights)]
     best = ranked[0][0]

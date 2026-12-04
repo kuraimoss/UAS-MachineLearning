@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -32,13 +33,19 @@ class Box:
         return max(0.0, self.width) * max(0.0, self.height)
 
 
+def shared(a: Box, b: Box) -> float:
+    return max(0.0, min(a.x2, b.x2) - max(a.x1, b.x1)) * max(0.0, min(a.y2, b.y2) - max(a.y1, b.y1))
+
+
 def overlap(a: Box, b: Box) -> float:
     """Irisan dibagi kotak yang lebih kecil; menangkap kotak yang saling menindih."""
-    w = min(a.x2, b.x2) - max(a.x1, b.x1)
-    h = min(a.y2, b.y2) - max(a.y1, b.y1)
-    if w <= 0 or h <= 0:
-        return 0.0
-    return w * h / max(1e-6, min(a.area, b.area))
+    return shared(a, b) / max(1e-6, min(a.area, b.area))
+
+
+def same_box(a: Box, b: Box) -> bool:
+    """Hampir berimpit, jadi membacanya lagi percuma. Kotak yang jauh lebih pas tidak termasuk."""
+    both = shared(a, b)
+    return both >= 0.6 * max(1e-6, a.area + b.area - both)
 
 
 class PlateDetector:
@@ -49,7 +56,7 @@ class PlateDetector:
         self.backup = session(backup, threads) if backup and Path(backup).exists() else None
 
     def _run(self, net, image: np.ndarray, size: int, conf: float) -> list[Box]:
-        canvas, scale, dx, dy = letterbox(image, size)
+        canvas, scale, dx, dy = letterbox(image, size, size)
         # Detektor utama menerima ukuran bebas, jadi tepi kosongnya dipangkas.
         x_off = y_off = 0
         if net is self.main:
@@ -79,24 +86,19 @@ class PlateDetector:
         """Satu kali lihat pada ukuran kecil; cukup untuk kebanyakan foto."""
         return rank(self._run(self.main, image, 640, 0.25))
 
-    def look_closer(self, image: np.ndarray, found: list[Box]) -> list[Box]:
-        """Cari lagi dengan ukuran lebih besar dan detektor cadangan."""
-        long_side = max(image.shape[:2])
+    def look_again(self, image: np.ndarray, found: list[Box]) -> Iterator[list[Box]]:
+        """Cari plat yang terlewat, satu tahap setiap kali diminta: detektor cadangan dulu
+        karena cepat, lalu detektor utama pada ukuran yang lebih besar.
+        """
+        known, long_side = list(found), max(image.shape[:2])
+        stages = [(self.backup, 640, 0.3)] if self.backup else []
         if long_side > 800:
-            found = found + self._run(self.main, image, min(1280, -(-long_side // 32) * 32), 0.25)
-        if self.backup:
-            found = found + self._run(self.backup, image, 640, 0.3)
-        return rank(merge(found))
+            stages.append((self.main, min(1280, -(-long_side // 32) * 32), 0.25))
+        for net, size, conf in stages:
+            fresh = [b for b in self._run(net, image, size, conf) if not any(same_box(b, k) for k in known)]
+            known += fresh
+            yield rank(fresh)
 
 
 def rank(boxes: list[Box]) -> list[Box]:
     return sorted(boxes, key=lambda b: b.conf * b.area**0.25, reverse=True)
-
-
-def merge(boxes: list[Box]) -> list[Box]:
-    """Buang kotak yang menunjuk plat yang sama."""
-    kept: list[Box] = []
-    for box in sorted(boxes, key=lambda b: b.conf, reverse=True):
-        if all(overlap(box, k) < 0.5 for k in kept):
-            kept.append(box)
-    return kept

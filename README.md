@@ -19,7 +19,8 @@ Situs: <https://platdetection.kuraimos.com>
 foto ─► Go (backend-go) ─► worker Python yang selalu hidup (backend-python)
                               1. cari plat          YOLOv8n, dilatih untuk project ini
                               2. luruskan           dari posisi huruf (YOLO11n)
-                              3. baca bergantian    dua transformer kecil + detektor huruf
+                              3. baca               transformer kecil + detektor huruf,
+                                                    model kedua hanya kalau belum yakin
                               4. saring             tata nomor plat Indonesia
         Go ◄────────────────  nomor, keyakinan tiap huruf, warna, masa berlaku
         └─► daerah dan kantor Samsat
@@ -34,14 +35,16 @@ Diukur di CPU i7-6600U (2 core, tanpa GPU) dengan `backend-python/tools/evaluate
 | Yang diuji | Versi sekarang | YOLOv8 + PaddleOCR | YOLOv8 + TrOCR |
 | --- | --- | --- | --- |
 | Foto utuh, plat terbaca persis | **98,9%** (173 dari 175) | 40,6% (71 dari 175) | 65% (26 dari 40) |
-| Potongan sulit, terbaca persis | **80,1%** (597 plat) | 37% (200 plat) | 25% (60 plat) |
-| Waktu per foto | 0,4 detik (tengah), 1,4 detik (p95) | 1,1 detik untuk membaca saja | 12 detik, belum termasuk memuat model |
+| Potongan sulit, terbaca persis | **86,2%** (594 plat) | 37% (200 plat) | 25% (60 plat) |
+| Waktu per foto | 0,2 detik (tengah), 0,6 detik (p95) | 1,1 detik untuk membaca saja | 12 detik, belum termasuk memuat model |
 
 - *Foto utuh*: kendaraan di jalan dari Wikimedia Commons. Tidak ada yang dipakai untuk melatih pembaca.
 - *Potongan sulit*: potongan plat INDO-ALPR yang platnya tidak pernah muncul di data latih, termasuk yang buram, pudar, dan terpotong.
 - *Benar* berarti seluruh nomor sama persis, bukan per huruf.
-- Angka keyakinan yang ditampilkan sudah dikalibrasi. Di antara potongan sulit, bacaan dengan keyakinan 90% ke atas benar 96,2%.
-- Dua kolom di kanan adalah versi sebelumnya dari project ini, diukur pada sebagian foto dari kumpulan yang sama karena jauh lebih lambat.
+- Angka keyakinan yang ditampilkan sudah dikalibrasi. Di antara potongan sulit, bacaan dengan keyakinan 90% ke atas benar 97,8%.
+- Sebanyak 29 label potongan sulit keliru menurut gambarnya sendiri (plat bertulisan B 7454 PPA dilabeli B7454PA) dan dibetulkan lewat `backend-python/evaluasi/koreksi_indo_alpr.json`. Terhadap label aslinya angkanya 81,7%.
+- Masa berlaku terjawab pada 99 dari 159 foto utuh yang tanggalnya terbaca mata, dan semuanya benar. Tulisan yang terlalu kecil tidak dijawab.
+- Dua kolom di kanan adalah versi sebelumnya dari project ini, diukur terhadap label asli pada sebagian foto dari kumpulan yang sama karena jauh lebih lambat.
 
 ## Menjalankan
 

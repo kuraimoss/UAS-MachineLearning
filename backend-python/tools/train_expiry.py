@@ -26,32 +26,32 @@ import torch
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 import synth  # noqa: E402
-from plat.appearance import decode_expiry, expiry_windows  # noqa: E402
+from plat.appearance import expiry_dates, expiry_scores, expiry_windows  # noqa: E402
 from plat.geometry import warp  # noqa: E402
 from plat.reader import SlotReader  # noqa: E402
 from train_ocr import _package_sensor, augment, cool_down, encode, export, load_model, load_split, loss_fn, PlateHead  # noqa: E402
 
 PSEUDO_YEAR = 2024  # foto INDO-ALPR diambil sekitar 2022-2023
 SURE = 0.35
+SIZES = ((1.75, 0.62, 0.9), (2.3, 0.8, 0.94), (2.9, 1.0, 1.02))
 
 
 def pseudo_labels(base: str) -> list[dict]:
     """Baca masa berlaku di foto asli dan simpan yang sangat meyakinkan beserta letaknya."""
-    reader, found = SlotReader(base, 2), []
+    reader, dates, found = SlotReader(base, 2), expiry_dates(PSEUDO_YEAR), []
     for item in load_split("train"):
         line = item["line"]
         if line is None or line.height < 13:
             continue
-        quads = expiry_windows(line)
+        quads = expiry_windows(line, SIZES, 0.32)
         if not quads:
             continue
-        logp = reader([warp(item["image"], q) for q in quads])
-        month, year, p = decode_expiry(logp, PSEUDO_YEAR)
-        if p < SURE:
+        scores = expiry_scores(reader([warp(item["image"], q) for q in quads]), dates)
+        window, best = np.unravel_index(scores.argmax(), scores.shape)
+        if np.exp(scores[window, best]) < SURE:
             continue
-        digits = [int(d) for d in f"{month:02d}{year % 100:02d}"]
-        score = logp[:, range(4), digits].sum(1) + logp[:, 4:, 36].sum(1)
-        found.append({"image": item["image"], "quad": quads[int(score.argmax())], "label": f"{month:02d}{year % 100:02d}"})
+        month, year = dates[best]
+        found.append({"image": item["image"], "quad": quads[window], "label": f"{month:02d}{year % 100:02d}"})
     return found
 
 

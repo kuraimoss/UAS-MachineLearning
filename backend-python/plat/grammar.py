@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from itertools import combinations
 
 import numpy as np
 
@@ -113,3 +114,28 @@ def candidates(logp: np.ndarray, per_pattern: int = 2) -> list[str]:
                 for code, head, penalty in heads:
                     found[code + number + series] = head + penalty + float(body + tail)
     return sorted(found, key=found.get, reverse=True)
+
+
+def lookalikes(logp: np.ndarray, text: str, single: int = 8, double: int = 4) -> list[str]:
+    """Bacaan yang beda satu atau dua karakter dari `text`, mulai dari yang paling mungkin.
+
+    `candidates` hanya memakai pilihan pertama di tiap posisi. Tanpa saingan ini, angka 8
+    yang peluangnya hampir sama dengan 9 akan tampak pasti.
+    """
+    plate = parse(text)
+    a, b = len(plate.prefix), len(plate.number)
+    swaps = []
+    for i, ch in enumerate(text):
+        low, high = (0, 10) if a <= i < a + b else (10, 36)
+        for k in low + np.argsort(logp[i, low:high])[-3:]:
+            if ALPHABET[k] != ch and not (i == a and k == 0):
+                swaps.append((float(logp[i, INDEX[ch]] - logp[i, k]), i, ALPHABET[k]))
+    swaps.sort()
+    chosen = [(s,) for s in swaps[:single]] + [p for p in combinations(swaps[:double], 2) if p[0][1] != p[1][1]]
+    found = []
+    for swap in chosen:
+        letters = list(text)
+        for _, i, ch in swap:
+            letters[i] = ch
+        found.append("".join(letters))
+    return [t for t in found if t[:a] in AREA_CODES]

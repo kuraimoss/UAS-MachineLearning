@@ -9,6 +9,10 @@ Pakai (dari backend-python, setelah data diunduh dengan tools/fetch_*.py):
 Tiga kumpulan data itu terpisah: model dilatih di INDO-ALPR bagian train, bobotnya
 disetel di plat train yang disisihkan, dan angka akhirnya diambil dari plat bagian
 test yang tidak muncul di train. Foto Commons tidak dipakai untuk pelatihan sama sekali.
+
+Sebagian label INDO-ALPR keliru (plat yang jelas tertulis B 7454 PPA dilabeli B7454PA).
+Yang keliru menurut gambarnya sendiri dibetulkan lewat evaluasi/koreksi_indo_alpr.json;
+ketepatan terhadap label aslinya tetap ikut dilaporkan.
 """
 
 from __future__ import annotations
@@ -32,10 +36,15 @@ from plat.reader import PlateReader, crop_variants, fuse  # noqa: E402
 from train_ocr import label_of  # noqa: E402
 
 DATA = ROOT / "data"
+CORRECTIONS: dict[str, str] = json.loads((ROOT / "evaluasi" / "koreksi_indo_alpr.json").read_text())
+
+
+def corrected(path: Path, label: str) -> str:
+    return CORRECTIONS.get(f"{path.parent.name}/{path.name}", label)
 
 
 def crops(which: str) -> list[tuple[Path, str]]:
-    """Potongan plat berlabel lengkap: 'pantau' (disisihkan dari train) atau 'uji' (tidak ada di train)."""
+    """Potongan plat berlabel asli: 'pantau' (disisihkan dari train) atau 'uji' (tidak ada di train)."""
     def listing(split):
         pairs = [(p, label_of(p.name)) for p in sorted((DATA / "indo-alpr" / split).iterdir())]
         return [(p, t) for p, t in pairs if t]
@@ -56,7 +65,7 @@ def opinions(reader: PlateReader, items) -> list[dict]:
         image = cv2.imread(str(path))
         line = main_line(reader.chars(image))
         variants = crop_variants(image, line)
-        out.append({"label": label, "line": line, "tables": [slot(variants) for slot, _ in reader.slots]})
+        out.append({"label": corrected(path, label), "line": line, "tables": [reader.own(variants), reader.world(variants)]})
     return out
 
 
@@ -68,12 +77,12 @@ def per_plate(rows: list[tuple[str, bool]]) -> float:
     return 100 * float(np.mean([np.mean(v) for v in by.values()]))
 
 
-def accuracy(data, weights, char_weight, prior=1.0, temperature=1.6) -> float:
+def accuracy(data, weights, char_weight, prior=PlateReader.PRIOR_WEIGHT) -> float:
     rows = []
     for d in data:
         tables = [(t, w) for t, w in zip(d["tables"], weights) if w > 0]
         line = d["line"] if char_weight > 0 else None
-        rows.append((d["label"], fuse(tables, line, char_weight, prior, temperature).text == d["label"]))
+        rows.append((d["label"], fuse(tables, line, char_weight, prior, PlateReader.TEMPERATURE).text == d["label"]))
     return per_plate(rows)
 
 
@@ -89,26 +98,30 @@ def tune(engine: Engine) -> None:
 
 
 def evaluate_crops(engine: Engine, which: str = "uji") -> dict:
-    items = crops(which)
-    data = opinions(engine.reader, items)
-    report = {"foto": len(items), "plat": len({t for _, t in items})}
+    items, reader = crops(which), engine.reader
+    data = opinions(reader, items)
+    labels = [d["label"] for d in data]
+    report = {"foto": len(items), "plat": len(set(labels)), "label_dikoreksi": sum(new != old for new, (_, old) in zip(labels, items))}
     report["hanya_model_global"] = round(accuracy(data, (0, 1), 0), 1)
     report["hanya_model_indonesia"] = round(accuracy(data, (1, 0), 0), 1)
-    weights = tuple(w for _, w in engine.reader.slots)
-    report["digabung"] = round(accuracy(data, weights, PlateReader.CHAR_WEIGHT, PlateReader.PRIOR_WEIGHT), 1)
+    report["ditambah_detektor_huruf"] = round(accuracy(data, (1, 0), reader.CHAR_WEIGHT), 1)
+    report["ketiganya"] = round(accuracy(data, (reader.OWN_WEIGHT, 1 - reader.OWN_WEIGHT), reader.CHAR_WEIGHT), 1)
 
-    # Persis seperti yang berjalan di server, termasuk membaca ulang dari sudut lain.
-    readings = [(engine.reader.read(cv2.imread(str(path))), label) for path, label in items]
-    report["seperti_di_server"] = round(per_plate([(t, r.text == t) for r, t in readings]), 1)
-    conf = np.array([r.confidence for r, _ in readings])
-    good = np.array([r.text == t for r, t in readings])
-    edges = (0, 0.1, 0.3, 0.5, 0.7, 0.85, 1.01)
+    # Persis seperti yang berjalan di server, termasuk membaca ulang yang meragukan.
+    started = time.perf_counter()
+    readings = [reader.read(cv2.imread(str(path))) for path, _ in items]
+    report["ms_per_plat"] = round(1000 * (time.perf_counter() - started) / len(items))
+    good = np.array([r.text == t for r, t in zip(readings, labels)])
+    report["seperti_di_server"] = round(per_plate(list(zip(labels, good))), 1)
+    report["seperti_di_server_label_asli"] = round(per_plate([(t, r.text == t) for r, (_, t) in zip(readings, items)]), 1)
+    chance = np.array([calibrate(r.confidence) for r in readings])
+    edges = (0, 0.12, 0.3, 0.5, 0.7, 0.8, 0.9, 0.95, 1.01)
     report["keyakinan"] = [
-        {"rentang": f"{a:.2f}-{min(b, 1):.2f}", "foto": int(m.sum()), "benar": round(100 * float(good[m].mean()), 1)}
+        {"rentang": f"{a:.2f}-{min(b, 1):.2f}", "foto": int(m.sum()), "rata_rata": round(100 * float(chance[m].mean()), 1), "benar": round(100 * float(good[m].mean()), 1)}
         for a, b in zip(edges, edges[1:])
-        if (m := (conf >= a) & (conf < b)).any()
+        if (m := (chance >= a) & (chance < b)).any()
     ]
-    green = np.array([calibrate(c) for c in conf]) >= 0.9  # tanda hijau di halaman web
+    green = chance >= 0.9  # tanda hijau di halaman web
     report["tanda_hijau"] = {"foto": int(green.sum()), "benar": round(100 * float(good[green].mean()), 1)}
     return report
 
