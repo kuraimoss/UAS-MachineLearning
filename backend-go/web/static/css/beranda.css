@@ -15,9 +15,8 @@
 .layangan{position:absolute;width:44px;overflow:visible;transform-origin:50% 180%;animation:melayang 6.5s ease-in-out infinite}
 .l1{left:8%;top:170px}
 .l2{right:13%;top:280px;width:32px;animation-duration:8s;animation-delay:-3s}
-.ekor-layang{fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-dasharray:5 7;animation:kibar 1.1s linear infinite}
+.ekor-layang{fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-dasharray:5 7}
 @keyframes melayang{0%,100%{transform:rotate(-9deg) translateY(0)}50%{transform:rotate(10deg) translateY(-16px)}}
-@keyframes kibar{to{stroke-dashoffset:-24}}
 .burung{position:absolute;top:200px;left:0;animation:lintas 46s linear infinite -12s}
 .burung i{position:absolute;width:20px;height:8px;border:solid #5e7a86;border-width:2.5px 0 0;border-radius:50% 50% 0 0/100% 100% 0 0;transform-origin:50% 100%;animation:kepak .7s ease-in-out infinite alternate}
 .burung i:nth-child(2){left:30px;top:13px;animation-delay:-.2s}.burung i:nth-child(3){left:-24px;top:17px;animation-delay:-.45s}
@@ -25,7 +24,6 @@
 @keyframes kepak{from{transform:scaleY(1.25)}to{transform:scaleY(.3)}}
 
 .latar{position:absolute;left:0;right:0;bottom:var(--naik,300px);z-index:-1;height:230px;margin-bottom:-4px}
-.latar svg{width:100%;height:100%}
 .pohon{animation:angin 5.5s ease-in-out infinite}
 .pohon:nth-child(even){animation-duration:7s;animation-delay:-2.5s}
 @keyframes angin{0%,100%{transform:rotate(-1.6deg)}50%{transform:rotate(2deg)}}
@@ -126,13 +124,14 @@
 
 /* ---------- Kamera jalan dan lampu lalu lintas ---------- */
 .kamera-jalan{position:absolute;left:50%;bottom:-86px;width:112px;margin-left:-56px;z-index:2}
-.kamera-badan{transform-origin:60px 22px;transform:rotate(var(--putar,0deg));transition:transform .6s var(--pegas)}
-.kamera-mata{transform:translate(var(--mx,0),var(--my,3px));transition:transform .45s var(--pegas);animation:kedip 5.2s infinite}
+.kamera-badan{position:relative;transform-origin:50% 24%;transform:rotate(var(--putar,0deg));transition:transform .6s var(--pegas);will-change:transform}
+.kamera-badan svg{overflow:visible}
+.kamera-mata{position:absolute;left:43.75%;top:42.3%;width:12.5%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 31% 31%,#fff 0 16%,transparent 18%),#23282b;transform:translate(var(--mx,0),var(--my,3px));transition:transform .45s var(--pegas);animation:kedip 5.2s infinite;will-change:transform}
 @keyframes kedip{0%,94%,100%{scale:1 1}97%{scale:1 .08}}
-.kamera-mata{transform-box:fill-box;transform-origin:center}
-.kamera-rec{animation:sein 1s steps(1) infinite}
+.kamera-rec{position:absolute;left:72.5%;top:36.5%;width:5.4%;aspect-ratio:1;border-radius:50%;background:#ff5b45;animation:rekam 1.6s ease-in-out infinite}
+@keyframes rekam{50%{opacity:.15}}
 .lampu{position:absolute;right:-58px;bottom:-60px;width:66px;padding:10px 0 9px;border-radius:18px;background:#2c363b;box-shadow:inset 0 0 0 3px #46535a;display:grid;justify-items:center;gap:7px;z-index:2}
-.lampu b{width:36px;height:36px;border-radius:50%;background:#46535a;transition:background .2s,box-shadow .2s}
+.lampu b{width:36px;height:36px;border-radius:50%;background:#46535a}
 .lampu[data-warna=merah] b:nth-child(1){background:#ff5b45;box-shadow:0 0 22px rgb(255 91 69/.75)}
 .lampu[data-warna=kuning] b:nth-child(2){background:#f7c63d;box-shadow:0 0 22px rgb(247 198 61/.75)}
 .lampu[data-warna=hijau] b:nth-child(3){background:#4fd184;box-shadow:0 0 22px rgb(79 209 132/.75)}
@@ -143,37 +142,42 @@
 .aspal,.rombongan{position:absolute;inset:0}
 .aspal svg{width:100%;height:100%}
 .kendaraan{position:absolute;left:0;top:0;width:0;height:0;will-change:transform}
-.gambar{position:absolute;bottom:0;left:0;transform:translateX(-50%);max-width:none;overflow:visible}
+.kendaraan.antre{visibility:hidden}
+.kendaraan.antre *{animation-play-state:paused!important}
+.gambar{position:absolute;bottom:0;left:0;transform:translateX(-50%)}
+.lapis{position:absolute;max-width:none;overflow:visible}
 .huruf-plat{font-family:var(--cetak);font-weight:600;letter-spacing:.02em}
 .huruf-rambu{font-family:var(--huruf);font-weight:800;letter-spacing:.01em}
-.badan{animation:getar .19s linear infinite alternate;animation-delay:var(--getar)}
+.badan{position:absolute;inset:0;will-change:transform;animation:getar .19s linear infinite alternate;animation-delay:var(--getar)}
+.kaca{position:absolute;left:34px;top:38px;width:168px;height:62px;border-radius:16px;overflow:hidden;background:#33454d}
 .truk .badan,.bajaj .badan{animation-duration:.13s}
 @keyframes getar{from{transform:translateY(0)}to{transform:translateY(-1.3px)}}
-.rem{opacity:.25;transition:opacity .25s}
+.rem{opacity:.25}
 [data-lampu=merah] .rem,[data-lampu=kuning] .rem{opacity:1}
 .jalan-terus .rem{opacity:0!important}
 .sein{opacity:.35}
-.belok .sein{animation:sein .8s steps(1) infinite}
+.nyala .belok .sein{opacity:1}
 @keyframes sein{50%{opacity:1}}
-.ekor{transform-origin:14px 15px;animation:ekor 1.5s ease-in-out infinite alternate}
+.ekor{will-change:transform;animation:ekor 1.5s ease-in-out infinite alternate}
 @keyframes ekor{from{transform:rotate(-12deg)}to{transform:rotate(26deg)}}
-.mata{transform-box:fill-box;transform-origin:center;animation:kedip 4.4s infinite}
-.kepala{transform-origin:60px 48px;animation:tengok 5.6s ease-in-out infinite;animation-delay:calc(var(--getar)*6)}
+.mata{animation:kedip-mata 4.4s infinite}
+@keyframes kedip-mata{0%,94%,100%{transform:none}97%{transform:scaleY(.08)}}
+.kepala{will-change:transform;animation:tengok 5.6s ease-in-out infinite;animation-delay:calc(var(--getar)*6)}
 @keyframes tengok{0%,58%,100%{transform:none}66%,78%{transform:rotate(-9deg) translateX(-2px)}88%,94%{transform:rotate(7deg)}}
-.orang{animation:goyang-orang 2.3s ease-in-out infinite alternate}
+.orang{will-change:transform;animation:goyang-orang 2.3s ease-in-out infinite alternate}
 .orang:nth-child(2){animation-delay:-1s}.orang:nth-child(3){animation-delay:-1.7s}
 @keyframes goyang-orang{from{transform:translateY(0)}to{transform:translateY(-3.5px)}}
-.kambing .kunyah{animation:kunyah .62s ease-in-out infinite alternate}
+.kunyah{will-change:transform;animation:kunyah .62s ease-in-out infinite alternate}
 @keyframes kunyah{from{transform:translate(-1.6px,0)}to{transform:translate(1.6px,2px)}}
-.balon{transform-origin:60px 92px;animation:balon 3.8s ease-in-out infinite}
+.balon{will-change:transform;animation:balon 3.8s ease-in-out infinite}
 @keyframes balon{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(6deg)}}
 .klakson{position:absolute;bottom:170px;left:0;translate:-50% 0;background:#fff;color:var(--tinta);font-weight:800;font-size:22px;border-radius:14px;padding:4px 12px 2px;animation:klakson 1.2s var(--pegas) forwards}
 @keyframes klakson{0%{opacity:0;transform:translateY(20px) scale(.4)}25%,70%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-24px)}}
-.bidik{position:absolute;left:0;top:0;z-index:200;opacity:0;transition:transform .55s var(--luncur),width .55s var(--luncur),height .55s var(--luncur),opacity .25s;pointer-events:none}
+.bidik{position:absolute;left:0;top:0;z-index:200;opacity:0;transition:transform .55s var(--luncur),opacity .25s;pointer-events:none;will-change:transform}
 .bidik.ada{opacity:1}
 .bidik i{position:absolute;inset:0;--k:linear-gradient(var(--kuning),var(--kuning));background:var(--k) 0 0/16px 4px,var(--k) 0 0/4px 16px,var(--k) 100% 0/16px 4px,var(--k) 100% 0/4px 16px,var(--k) 0 100%/16px 4px,var(--k) 0 100%/4px 16px,var(--k) 100% 100%/16px 4px,var(--k) 100% 100%/4px 16px;background-repeat:no-repeat;animation:napas 1s ease-in-out infinite}
 .bidik span{position:absolute;left:50%;bottom:calc(100% + 9px);transform:translateX(calc(-50% + var(--geser,0px)));white-space:nowrap;background:var(--rambu);color:#fff;font-weight:750;font-size:.94rem;line-height:1.2;border-radius:9px;padding:8px 13px 6px;box-shadow:inset 0 0 0 2px var(--rambu),inset 0 0 0 3.5px #fff,0 4px 10px rgb(20 40 34/.25)}
-.diam *,.diam{animation-play-state:paused!important}
+.diam,.diam *,.diam *::before,.diam *::after{animation-play-state:paused!important}
 
 .tanpa-foto{grid-template-columns:minmax(0,1fr);justify-items:center}
 .tanpa-foto .bacaan{max-width:560px}
@@ -207,14 +211,19 @@
 .darat{fill:var(--darat)}
 .pantai{fill:none;stroke:#f3ecd2;stroke-width:calc(7px*var(--k,1));stroke-linejoin:round}
 .sekitar{fill:#bcd9d6}
-.ombak{fill:none;stroke:#fff;stroke-width:1.2;stroke-linecap:round;opacity:.65;animation:ombak 5.4s ease-in-out infinite}
-@keyframes ombak{0%,100%{transform:translateX(0);opacity:0}50%{transform:translateX(9px);opacity:.75}}
+.laut::before,.laut::after{content:"";position:absolute;inset:0 -260px 0 0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='190' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M20 30q7-5 14 0t14 0M150 84q7-5 14 0t14 0M62 142q7-5 14 0t14 0M214 170q7-5 14 0'/%3E%3C/svg%3E");opacity:.55;animation:ombak 24s linear infinite;pointer-events:none}
+.laut::after{background-position:130px 95px;opacity:.35;animation-duration:38s;animation-direction:reverse;z-index:0}
+@keyframes ombak{to{transform:translateX(-260px)}}
+.laut>svg{position:relative;z-index:1}
 .rute-kapal,.rute-pesawat{fill:none;stroke:#fff;stroke-width:calc(1.8px*var(--k,1));stroke-dasharray:calc(2px*var(--k,1)) calc(8px*var(--k,1));stroke-linecap:round;opacity:.7}
 .rute-pesawat{stroke:#1c6b50;opacity:.28}
-.kapal,.pesawat{pointer-events:none}
-.ayun{animation:ayun 2.6s ease-in-out infinite}
+.lintasan{position:absolute;inset:0;z-index:2;pointer-events:none;transition:opacity .25s;mask-image:linear-gradient(transparent,#000 70px,#000 calc(100% - 50px),transparent)}
+.lintasan.sembunyi{opacity:0;transition:none}
+.penumpang{position:absolute;left:0;top:0;width:0;height:0;will-change:transform,opacity}
+.penumpang svg{position:absolute;left:-24px;top:-18px;width:48px;height:36px;max-width:none}
+.penumpang svg.kapal{top:-20px;animation:ayun 2.6s ease-in-out infinite}
 @keyframes ayun{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3.5deg) translateY(-1.5px)}}
-.asap{animation:asap 1.8s ease-out infinite}
+.asap{position:absolute;left:-6px;top:-19px;width:6px;height:6px;border-radius:50%;background:#fff;opacity:.8;animation:asap 1.8s ease-out infinite}
 @keyframes asap{to{transform:translate(-9px,-13px) scale(2.2);opacity:0}}
 .tanda{cursor:pointer;outline:0}
 .tanda-isi{transform:scale(var(--k,1))}
@@ -222,8 +231,6 @@
 .tanda rect{fill:#fbfcf9}
 .tanda .tepi{fill:none;stroke:var(--tinta);stroke-width:1.6}
 .tanda text{font:600 20px/1 var(--cetak);fill:var(--tinta);letter-spacing:.02em}
-.tanda-plat{animation:apung 3.6s ease-in-out infinite;filter:drop-shadow(0 2px 1px rgb(30 70 70/.3))}
-@keyframes apung{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 .bulat{fill:#fbfcf9;stroke:var(--tinta);stroke-width:2;opacity:0}
 .titik .bulat{opacity:1}
 .titik .tanda-plat{display:none}
@@ -231,8 +238,8 @@
 .tanda:hover .bulat{fill:var(--kuning)}
 .tanda:focus-visible .tepi{stroke-width:3}
 .pilih rect:not(.tepi){fill:var(--kuning)}
-.pilih .tanda-plat{animation:pilih 1s ease-in-out infinite}
-@keyframes pilih{0%,100%{transform:scale(1.28)}50%{transform:scale(1.28) translateY(-5px)}}
+.pilih .tanda-plat{transform:scale(1.28);animation:pilih .5s ease-in-out 4}
+@keyframes pilih{50%{transform:scale(1.28) translateY(-7px)}}
 .kartu-kode{position:absolute;left:max(20px,50% - 560px);bottom:26px;width:min(400px,100% - 40px);display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:start;background:#fff;border-radius:20px;padding:20px;box-shadow:0 14px 34px rgb(30 80 90/.22);animation:muncul .35s var(--luncur)}
 .kartu-kode .plat{font-size:2.3rem}
 .kartu-kode b{display:block;font-weight:800;font-size:1.14rem;line-height:1.2}
@@ -262,13 +269,14 @@
 .rute{--lajur:25cqw;container-type:inline-size}
 .rute ol{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px}
 .demo{position:relative;height:206px;margin-bottom:102px;border-radius:20px;overflow:hidden;background:#e3ebe5;display:grid;place-items:center}
-.cara li{animation:giliran 16s linear infinite;animation-delay:calc(var(--n)*4s)}
 .cara li:nth-child(1){--n:0}.cara li:nth-child(2){--n:1}.cara li:nth-child(3){--n:2}.cara li:nth-child(4){--n:3}
 .cara li .demo{animation:sorot 16s var(--luncur) infinite;animation-delay:calc(var(--n)*4s)}
-@keyframes sorot{0%,3%{transform:none;box-shadow:0 0 0 0 var(--kuning)}7%,20%{transform:translateY(-8px);box-shadow:0 0 0 4px var(--kuning)}25%,100%{transform:none;box-shadow:0 0 0 0 transparent}}
+@keyframes sorot{0%,3%{transform:none}7%,20%{transform:translateY(-8px)}25%,100%{transform:none}}
+.cara li .demo::after{content:"";position:absolute;inset:0;border-radius:inherit;border:4px solid var(--kuning);opacity:0;animation:bingkai-sorot 16s linear infinite;animation-delay:calc(var(--n)*4s)}
+@keyframes bingkai-sorot{0%,3%{opacity:0}7%,20%{opacity:1}25%,100%{opacity:0}}
 .cara li p{margin-top:8px;color:var(--tinta-2);font-size:1rem}
 .demo-cari img{width:100%;height:100%;object-fit:cover}
-.demo-kotak{position:absolute;border:4px solid var(--kuning);border-radius:8px;box-shadow:0 0 0 999px rgb(20 34 28/.3);animation:bidik-demo 3.2s var(--luncur) infinite}
+.demo-kotak{position:absolute;border:4px solid var(--kuning);border-radius:8px;box-shadow:0 0 0 2px rgb(20 34 28/.35);animation:bidik-demo 3.2s var(--luncur) infinite}
 @keyframes bidik-demo{0%{transform:scale(2.6);opacity:0}22%,86%{transform:none;opacity:1}100%{opacity:0}}
 .demo-lurus{background:#d9e5ea}
 .demo-lurus .plat{font-size:2.7rem;animation:lurus 4s var(--luncur) infinite}
@@ -276,23 +284,20 @@
 @keyframes lurus{0%,12%{transform:perspective(420px) rotateZ(-13deg) rotateY(34deg) scale(.9)}44%,88%{transform:perspective(420px) rotateZ(0) rotateY(0)}100%{transform:perspective(420px) rotateZ(-13deg) rotateY(34deg) scale(.9)}}
 .demo-baca{background:var(--rambu);align-content:center;gap:5px;font:600 1.85rem/1.1 var(--cetak);color:#fff;letter-spacing:.05em}
 .baris-baca{white-space:pre;display:flex}
-.baris-baca span{animation:huruf 5s linear infinite;animation-delay:calc(var(--i)*.09s)}
-.baris-baca:nth-child(2) span{animation-delay:calc(var(--i)*.09s + .35s)}.baris-baca:nth-child(3) span{animation-delay:calc(var(--i)*.09s + .7s)}
-@keyframes huruf{0%{opacity:.15}6%,92%{opacity:.82}100%{opacity:.15}}
+.baris-baca{animation:baris 5s var(--luncur) infinite}
+.baris-baca:nth-child(2){animation-delay:.3s}.baris-baca:nth-child(3){animation-delay:.6s}
+@keyframes baris{0%{opacity:0;transform:translateX(-14px)}9%,92%{opacity:.85;transform:none}100%{opacity:0}}
 .keliru{color:#ffb3a5;text-decoration:line-through;text-decoration-thickness:3px}
 .sepakat{background:#fbfcf9;color:var(--tinta);border-radius:7px;padding:5px 12px 3px;margin-top:7px;box-shadow:inset 0 0 0 2.5px var(--tinta)}
-.sepakat span{animation:none}
 .sepakat{animation:sepakat 5s var(--pegas) infinite}
 @keyframes sepakat{0%,30%{transform:scale(.6);opacity:0}40%,94%{transform:none;opacity:1}100%{opacity:0}}
 .demo-asal{background:#cfe5ea}
-.demo-asal svg{height:172px;overflow:visible}
-.pin{fill:var(--merah)}.pin-mata{fill:#fff}
-.demo-asal .pin,.demo-asal .pin-mata{animation:jatuh 3.4s var(--pegas) infinite}
+.pin{position:relative;width:92px;margin-bottom:22px;animation:jatuh 3.4s var(--pegas) infinite}
 @keyframes jatuh{0%{transform:translateY(-70px);opacity:0}22%,90%{transform:none;opacity:1}100%{opacity:0}}
-.riak{fill:none;stroke:#1c6b50;stroke-width:2.5;transform-origin:60px 98px;opacity:0;animation:riak 3.4s ease-out infinite .55s}
+.riak{position:absolute;left:50%;bottom:34px;width:88px;height:26px;margin-left:-44px;border:2.5px solid #1c6b50;border-radius:50%;opacity:0;animation:riak 3.4s ease-out infinite .55s}
 .riak.r2{animation-delay:.95s}
 @keyframes riak{0%{transform:scale(.3);opacity:.9}55%,100%{transform:scale(1.5);opacity:0}}
-.demo-asal b{position:absolute;top:73px;font:600 1.5rem/1 var(--cetak);animation:jatuh 3.4s var(--pegas) infinite}
+.demo-asal b{position:absolute;left:0;right:0;top:31px;text-align:center;font:600 1.5rem/1 var(--cetak)}
 
 .kredit{margin-top:40px;font-size:.88rem;color:var(--tinta-2);max-width:92ch}
 
@@ -305,9 +310,9 @@
 .batang dt{display:flex;justify-content:space-between;gap:12px;font-weight:700;margin-bottom:7px}
 .batang dt b{font:600 1.7rem/1 var(--cetak)}
 .batang dd{height:24px;border-radius:12px;background:#fff;overflow:hidden}
-.batang dd i{display:block;height:100%;width:calc(var(--n)*1%);border-radius:12px;background:var(--rambu) repeating-linear-gradient(90deg,transparent 0 26px,rgb(255 255 255/.35) 26px 40px);background-size:40px 100%;animation:marka-batang 1.4s linear infinite}
-.batang .lama i{background-color:#93a39b;animation-duration:5s}
-@keyframes marka-batang{to{background-position:40px 0}}
+.batang dd i{display:block;height:100%;width:calc(var(--n)*1%);border-radius:12px;background:var(--rambu);position:relative;overflow:hidden}
+.batang dd i::before{content:"";position:absolute;inset:0 0 0 -40px;background:repeating-linear-gradient(90deg,transparent 0 26px,rgb(255 255 255/.35) 26px 40px);animation:marka-batang 1.4s linear infinite}
+@keyframes marka-batang{to{transform:translateX(40px)}}
 
 /* ---------- Pengembang ---------- */
 .pengembang{background:var(--kuning);padding:clamp(54px,7vw,86px) 0}

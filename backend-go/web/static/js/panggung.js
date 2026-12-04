@@ -81,26 +81,27 @@
     const besar = () => tumpuk.pop() || "mobil";
     if (W < 620) {
       const pendek = () => { const i = tumpuk.findIndex((j) => j !== "truk" && j !== "angkot"); return tumpuk.splice(i, 1)[0]; }; // barisan depan tidak menutupi yang di belakang
-      return [[[besar(), -0.46, 0.62], ["motor", 0.1, 0.68], [besar(), 0.56, 0.62], ["motor", -0.42, 1], [pendek(), 0.27, 1]],
-              [["motor", -0.6, 0.67], [besar(), -0.04, 0.62], ["motor", 0.5, 0.68], [pendek(), -0.28, 1], ["motor", 0.42, 1]]][bulat(0, 1)];
+      return [() => [[besar(), -0.46, 0.62], ["motor", 0.1, 0.68], [besar(), 0.56, 0.62], ["motor", -0.42, 1], [pendek(), 0.27, 1]],
+              () => [["motor", -0.6, 0.67], [besar(), -0.04, 0.62], ["motor", 0.5, 0.68], [pendek(), -0.28, 1], ["motor", 0.42, 1]]][bulat(0, 1)]();
     }
     if (W < 1100) {
       return [["motor", -0.94, 0.62], [besar(), -0.36, 0.6], ["motor", 0.1, 0.63], [besar(), 0.62, 0.6], [besar(), -0.66, 1], ["motor", -0.16, 1], [besar(), 0.34, 1], ["motor", 0.82, 0.98]];
     }
-    return pilih([
-      [[besar(), -0.96, 0.6], ["motor", -0.52, 0.63], [besar(), -0.1, 0.6], ["motor", 0.34, 0.64], [besar(), 0.84, 0.6], ["motor", -1.0, 1], [besar(), -0.62, 1], ["motor", -0.22, 0.98], [besar(), 0.2, 1], ["motor", 0.58, 1], [besar(), 0.96, 0.98]],
-      [["motor", -0.9, 0.63], [besar(), -0.42, 0.6], ["motor", 0.06, 0.64], [besar(), 0.46, 0.6], ["motor", 0.98, 0.63], [besar(), -0.92, 1], ["motor", -0.52, 1], [besar(), -0.1, 1], ["motor", 0.3, 0.98], [besar(), 0.7, 1], ["motor", 1.06, 1]],
-    ]);
+    return pilih([ // ditulis sebagai fungsi supaya hanya susunan terpilih yang mengambil dari tumpukan
+      () => [[besar(), -0.96, 0.6], ["motor", -0.52, 0.63], [besar(), -0.1, 0.6], ["motor", 0.34, 0.64], [besar(), 0.84, 0.6], ["motor", -1.0, 1], [besar(), -0.62, 1], ["motor", -0.22, 0.98], [besar(), 0.2, 1], ["motor", 0.58, 1], [besar(), 0.96, 0.98]],
+      () => [["motor", -0.9, 0.63], [besar(), -0.42, 0.6], ["motor", 0.06, 0.64], [besar(), 0.46, 0.6], ["motor", 0.98, 0.63], [besar(), -0.92, 1], ["motor", -0.52, 1], [besar(), -0.1, 1], ["motor", 0.3, 0.98], [besar(), 0.7, 1], ["motor", 1.06, 1]],
+    ])();
   }
 
   // --- Latar dan aspal -----------------------------------------------------------
   const kelir = { bukit: "#b9d7c4", bukit2: "#9cc5a8", daun: "#6fae83", daun2: "#5a9a72", batang: "#9a7350", dinding: ["#f4ead6", "#f6f3ea", "#e7d7c4", "#dbe8e4", "#f0dcc8"], atap: ["#c9674c", "#b95a43", "#d07a58"], toren: ["#e58a45", "#4d8fb3"] };
 
-  function kelapa(x, y, t) {
-    return `<g class="pohon" style="transform-origin:${x}px ${y}px"><path d="M${x} ${y}q${t * 0.1} -${t * 0.5} ${t * 0.06} -${t}" stroke="${kelir.batang}" stroke-width="${t * 0.075}" fill="none" stroke-linecap="round"/>` +
-      [-158, -128, -96, -62, -28].map((a) => { const r = (a * Math.PI) / 180, l = t * 0.46, ex = x + t * 0.06 + Math.cos(r) * l, ey = y - t + Math.sin(r) * l * 0.55 + t * 0.16; return `<path d="M${x + t * 0.06} ${y - t}Q${(x + ex) / 2 + t * 0.03} ${y - t - t * 0.2} ${ex} ${ey}Q${(x + ex) / 2 + t * 0.03} ${y - t - t * 0.03} ${x + t * 0.06} ${y - t}z" fill="${a % 4 ? kelir.daun2 : kelir.daun}"/>`; }).join("") + `</g>`;
-  }
-  const pohon = (x, y, t) => `<g class="pohon" style="transform-origin:${x}px ${y}px"><path d="M${x} ${y}v-${t * 0.5}" stroke="${kelir.batang}" stroke-width="${t * 0.1}" stroke-linecap="round"/><circle cx="${x}" cy="${y - t * 0.68}" r="${t * 0.34}" fill="${kelir.daun}"/><circle cx="${x - t * 0.2}" cy="${y - t * 0.5}" r="${t * 0.23}" fill="${kelir.daun2}"/><circle cx="${x + t * 0.22}" cy="${y - t * 0.52}" r="${t * 0.22}" fill="${kelir.daun2}"/></g>`;
+  // Pohon menjadi lapisan kecil sendiri, jadi latar yang lebar tidak digambar ulang saat daunnya bergoyang.
+  const pohonLapis = (x, y, t, isi) => K.lapis(Math.round(x - t * 0.62), Math.round(y - t * 1.3), Math.round(t * 1.3), Math.round(t * 1.3), isi, "pohon", `transform-origin:${Math.round(t * 0.62)}px 100%`);
+  const kelapa = (x, y, t) => pohonLapis(x, y, t,
+    `<path d="M${x} ${y}q${t * 0.1} -${t * 0.5} ${t * 0.06} -${t}" stroke="${kelir.batang}" stroke-width="${t * 0.075}" fill="none" stroke-linecap="round"/>` +
+    [-158, -128, -96, -62, -28].map((a) => { const r = (a * Math.PI) / 180, l = t * 0.46, ex = x + t * 0.06 + Math.cos(r) * l, ey = y - t + Math.sin(r) * l * 0.55 + t * 0.16; return `<path d="M${x + t * 0.06} ${y - t}Q${(x + ex) / 2 + t * 0.03} ${y - t - t * 0.2} ${ex} ${ey}Q${(x + ex) / 2 + t * 0.03} ${y - t - t * 0.03} ${x + t * 0.06} ${y - t}z" fill="${a % 4 ? kelir.daun2 : kelir.daun}"/>`; }).join(""));
+  const pohon = (x, y, t) => pohonLapis(x, y, t, `<path d="M${x} ${y}v-${t * 0.5}" stroke="${kelir.batang}" stroke-width="${t * 0.1}" stroke-linecap="round"/><circle cx="${x}" cy="${y - t * 0.68}" r="${t * 0.34}" fill="${kelir.daun}"/><circle cx="${x - t * 0.2}" cy="${y - t * 0.5}" r="${t * 0.23}" fill="${kelir.daun2}"/><circle cx="${x + t * 0.22}" cy="${y - t * 0.52}" r="${t * 0.22}" fill="${kelir.daun2}"/>`);
   function rumah(x, y, w, i) {
     const h = w * 0.52, d = kelir.dinding[i % 5], a = kelir.atap[i % 3];
     return `<g><rect x="${x}" y="${y - h}" width="${w}" height="${h}" fill="${d}"/><path d="M${x - w * 0.08} ${y - h + 1}L${x + w * 0.16} ${y - h - w * 0.28}H${x + w * 0.84}L${x + w * 1.08} ${y - h + 1}z" fill="${a}"/>` +
@@ -110,15 +111,15 @@
 
   function gambarLatar() {
     const h = 230, dasar = h - 2;
-    const b = [];
+    const b = [], hidup = [];
     b.push(`<path d="M0 ${h}V120Q${W * 0.12} 40 ${W * 0.28} 108T${W * 0.6} 96T${W} 60V${h}z" fill="${kelir.bukit}"/>`);
     b.push(`<path d="M0 ${h}V168Q${W * 0.16} 110 ${W * 0.36} 160T${W * 0.72} 150T${W} 128V${h}z" fill="${kelir.bukit2}"/>`);
     const n = Math.ceil(W / 118);
     for (let i = 0; i < n; i++) {
       const x = i * 118 + ((i * 37) % 28) - 10;
-      if (i % 3 === 2) b.push(i % 2 ? kelapa(x + 40, dasar, 112) : pohon(x + 40, dasar, 92));
+      if (i % 3 === 2) hidup.push(i % 2 ? kelapa(x + 40, dasar, 112) : pohon(x + 40, dasar, 92));
       else b.push(rumah(x, dasar, 74 + ((i * 13) % 22), i));
-      if (i % 4 === 1) b.push(pohon(x + 100, dasar, 56));
+      if (i % 4 === 1) hidup.push(pohon(x + 100, dasar, 56));
     }
     // Tiang listrik dengan kabel ruwet dan burung yang bertengger.
     const tiang = W < 620 ? [0.06, 0.94] : [0.05, 0.36, 0.67, 0.97];
@@ -127,10 +128,10 @@
       const a = tiang[i] * W, c = tiang[i + 1] * W;
       [[42, 34], [50, 46], [58, 38]].forEach(([y, l]) => kabel.push(`<path d="M${a} ${y}Q${(a + c) / 2} ${y + l} ${c} ${y}"/>`));
     }
-    const burung = W < 620 ? [] : [0.14, 0.17, 0.83, 0.86].map((f, i) => { const s = tiang.findIndex((t) => t > f) - 1, a = tiang[s] * W, c = tiang[s + 1] * W, x = f * W, t = (x - a) / (c - a), y = 42 + 2 * t * (1 - t) * 34; return `<g transform="translate(${x} ${y - 1})"><g class="tengger" style="animation-delay:${-i * 1.3}s"><ellipse cy="-5" rx="5.5" ry="4.600" fill="#4b575e"/><circle cx="${i % 2 ? -4 : 4}" cy="-10" r="3.300" fill="#4b575e"/><path d="M${i % 2 ? "-7-10l-4 1 4 1.200" : "7-10l4 1-4 1.200"}z" fill="#f2a63c"/></g></g>`; });
+    const burung = W < 620 ? [] : [0.14, 0.17, 0.83, 0.86].map((f, i) => { const s = tiang.findIndex((t) => t > f) - 1, a = tiang[s] * W, c = tiang[s + 1] * W, x = f * W, t = (x - a) / (c - a), y = 42 + 2 * t * (1 - t) * 34; return K.lapis(Math.round(x) - 14, Math.round(y) - 18, 28, 18, `<g transform="translate(${Math.round(x)} ${Math.round(y) - 1})"><ellipse cy="-5" rx="5.5" ry="4.600" fill="#4b575e"/><circle cx="${i % 2 ? -4 : 4}" cy="-10" r="3.300" fill="#4b575e"/><path d="M${i % 2 ? "-7-10l-4 1 4 1.200" : "7-10l4 1-4 1.200"}z" fill="#f2a63c"/></g>`, "tengger", `animation-delay:${-i * 1.3}s`); });
     b.push(`<g stroke="#5e6b72" stroke-width="1.400" fill="none" opacity=".75">${kabel.join("")}</g>`);
-    b.push(tiang.map((t) => `<path d="M${t * W} ${h}V30M${t * W - 16} 42h32M${t * W - 12} 52h24" stroke="#7c888e" stroke-width="5" stroke-linecap="round"/>`).join("") + burung.join(""));
-    latar.innerHTML = `<svg viewBox="0 0 ${W} ${h}" width="${W}" height="${h}" focusable="false">${b.join("")}</svg>`;
+    b.push(tiang.map((t) => `<path d="M${t * W} ${h}V30M${t * W - 16} 42h32M${t * W - 12} 52h24" stroke="#7c888e" stroke-width="5" stroke-linecap="round"/>`).join(""));
+    latar.innerHTML = K.lapis(0, 0, W, h, b.join("")) + hidup.join("") + burung.join("");
   }
 
   function gambarAspal() {
@@ -161,24 +162,36 @@
   });
   const nyala = (w) => { lampu.dataset.warna = w; jalan.dataset.lampu = w; };
 
+  // Rombongan berikutnya dirakit satu kendaraan per giliran saat lampu merah, dalam keadaan
+  // tersembunyi. Kalau dirakit sekaligus saat lampu berganti, HP yang lemah akan tersentak.
+  let antrean = [];
+  function rakit([jenis, x, s]) {
+    const { isi, p } = gambar(jenis);
+    const el = document.createElement("div");
+    el.className = `kendaraan ${jenis} antre`;
+    el.style.zIndex = Math.round(s * 100);
+    el.style.setProperty("--getar", `${antara(-0.6, 0).toFixed(2)}s`);
+    if (Math.random() < 0.3) el.classList.add("belok");
+    el.innerHTML = isi;
+    el.style.transform = tata(x, s);
+    rombongan.append(el);
+    return { el, p, x, s, jenis };
+  }
+  const susunan = () => formasi().sort((a, b) => a[2] - b[2]);
+  async function siapkanBerikutnya(no) {
+    const rencana = susunan();
+    for (const r of rencana) { await jeda(180, no); if (no !== daur) return; antrean.push(rakit(r)); }
+  }
+
   function datangkan(langsung) {
-    rombongan.textContent = "";
-    armada = formasi().sort((a, b) => a[2] - b[2]).map(([jenis, x, s], i) => {
-      const { isi, p } = gambar(jenis);
-      const el = document.createElement("div");
-      el.className = `kendaraan ${jenis}`;
-      el.style.zIndex = Math.round(s * 100);
-      el.style.setProperty("--getar", `${antara(-0.6, 0).toFixed(2)}s`);
-      if (Math.random() < 0.3) el.classList.add("belok");
-      el.innerHTML = isi;
-      el.style.transform = tata(x, s);
-      rombongan.append(el);
-      const k = { el, p, x, s, jenis };
-      if (!langsung) {
-        const dari = 1.75 + (1 - s) * 0.5;
-        el.animate([{ transform: tata(x * 0.94, dari) }, { transform: tata(x, s * 0.985), offset: 0.86 }, { transform: tata(x, s) }], { duration: jenis === "motor" ? 1500 : 2100, delay: i * 130, easing: "cubic-bezier(.16,.8,.3,1)", fill: "backwards" });
-      }
-      return k;
+    armada.forEach((k) => k.el.remove());
+    armada = antrean.length ? antrean : susunan().map(rakit);
+    antrean = [];
+    armada.forEach((k, i) => {
+      k.el.classList.remove("antre");
+      if (langsung) return;
+      const dari = 1.75 + (1 - k.s) * 0.5;
+      k.el.animate([{ transform: tata(k.x * 0.94, dari) }, { transform: tata(k.x, k.s * 0.985), offset: 0.86 }, { transform: tata(k.x, k.s) }], { duration: k.jenis === "motor" ? 1500 : 2100, delay: i * 130, easing: "cubic-bezier(.16,.8,.3,1)", fill: "backwards" });
     });
   }
 
@@ -207,7 +220,7 @@
   function tunjuk(k) {
     const t = tampak(k);
     if (!t) return false;
-    const w = t.w + 22, h = t.h + 18;
+    const w = Math.round(t.w + 22), h = Math.round(t.h + 18);
     bidik.style.width = `${w}px`;
     bidik.style.height = `${h}px`;
     bidik.style.transform = `translate(${t.x - w / 2}px,${t.y - h / 2}px)`;
@@ -232,6 +245,7 @@
       datangkan(pertama);
       if (!pertama) await jeda(armada.length * 130 + 1500, no);
       pertama = false;
+      siapkanBerikutnya(no);
       const sasaran = acak(armada).filter(tampak).slice(0, W < 620 ? 3 : 5);
       let sisa = sasaran.length * 2 + 2;
       hitung.textContent = sisa;
@@ -263,11 +277,15 @@
 
   function mulai() {
     ukur(); wLama = W;
-    if (tenang.matches) { daur++; nyala("merah"); datangkan(true); const k = armada.find(tampak); if (k) tunjuk(k); return; }
+    daur++; // hentikan daur lama beserta rombongan yang sedang dirakit
+    antrean = []; armada = []; rombongan.textContent = "";
+    if (tenang.matches) { nyala("merah"); datangkan(true); const k = armada.find(tampak); if (k) tunjuk(k); return; }
     putar();
   }
 
-  new IntersectionObserver(([e]) => { terlihat = e.isIntersecting; jalan.classList.toggle("diam", !terlihat); }, { rootMargin: "80px" }).observe(jalan);
+  window.Terlihat.pantau(jalan, (ya) => { terlihat = ya; }, 80);
+  // Lampu sein cukup dua kali per detik, jadi tidak perlu animasi yang jalan tiap bingkai.
+  setInterval(() => { if (terlihat && !document.hidden && !tenang.matches) rombongan.classList.toggle("nyala"); }, 420);
   let t;
   addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => { if (Math.abs(jalan.clientWidth - wLama) > 2) { bidik.classList.remove("ada"); mulai(); } }, 180); });
   tenang.addEventListener("change", mulai);

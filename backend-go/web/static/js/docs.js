@@ -77,7 +77,13 @@
   coba($("#cobaLookup"), () => fetch(`/lookup?plate=${encodeURIComponent($("#cobaPlat").value)}`));
 
   // Tandai bagian yang sedang dibaca
-  const tautan = new Map($$(".docs-isi a[href^='#']").map((a) => [a.hash.slice(1), a]));
-  const lihat = new IntersectionObserver((daftar) => daftar.forEach((d) => { if (d.isIntersecting) tautan.forEach((a, id) => a.classList.toggle("kini", id === d.target.id)); }), { rootMargin: "-18% 0px -72% 0px" });
-  $$(".docs-utama section").forEach((s) => lihat.observe(s));
+  const bagian = $$(".docs-utama section"), tautan = new Map($$(".docs-isi a[href^='#']").map((a) => [a.hash.slice(1), a]));
+  let terjadwal = false;
+  const tandai = () => {
+    terjadwal = false;
+    const kini = bagian.filter((s) => s.getBoundingClientRect().top < innerHeight * 0.28).pop() || bagian[0];
+    tautan.forEach((a, id) => a.classList.toggle("kini", id === kini.id));
+  };
+  addEventListener("scroll", () => { if (!terjadwal) { terjadwal = true; requestAnimationFrame(tandai); } }, { passive: true });
+  tandai();
 })();

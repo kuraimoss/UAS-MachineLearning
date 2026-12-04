@@ -16,6 +16,7 @@
   let giliran = 0;        // membatalkan langkah lama kalau pengguna memulai yang baru
   let hasil = null;
   let aliran = null;
+  let video = null;       // dibuat hanya selama kamera dipakai, lihat hemat.js
   let rataRata = 1800;
 
   // --- Bantuan kecil ---------------------------------------------------------------
@@ -53,7 +54,8 @@
     clearInterval(maju.jam);
     aliran?.getTracks().forEach((t) => t.stop());
     aliran = null;
-    $("video").srcObject = null;
+    $("bidikan").replaceChildren($("bingkai"));
+    video = null;
   }
 
   function ulang() {
@@ -346,8 +348,9 @@
       const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } } });
       if (no !== giliran) { s.getTracks().forEach((t) => t.stop()); return; }
       aliran = s;
-      $("video").srcObject = s;
-      await $("video").play();
+      video = el("video", { muted: true, playsInline: true, srcObject: s });
+      $("bidikan").prepend(video);
+      await video.play();
     } catch (e) {
       if (no !== giliran) return;
       kiriman = null;
@@ -356,8 +359,8 @@
     }
   }
   function jepret() {
-    const v = $("video");
-    if (!v.videoWidth) return;
+    const v = video;
+    if (!v?.videoWidth) return;
     const k = el("canvas", { width: v.videoWidth, height: v.videoHeight });
     k.getContext("2d").drawImage(v, 0, 0);
     k.toBlob((b) => pakaiFoto(b), "image/jpeg", 0.93);
@@ -443,10 +446,10 @@
       Object.assign(kotak.style, { left: `${tx - geserX - 7}px`, top: `${ty - geserY - 7}px`, width: `${lw + 14}px`, height: `${lh + 14}px` });
     };
     gambar.onload = atur;
-    if (sumber) gambar.src = sumber;
-    else if (gambar.complete && gambar.naturalWidth) atur();
+    gambar.src = sumber;
   }
-  demoFoto("", [[0.669, 0.661], [0.87, 0.769]]);
+  const contohDemo = $("demoCari").querySelector("img");
+  window.Terlihat.pantau($("demoCari"), (ya) => { if (ya && contohDemo.dataset.src && !contohDemo.src) demoFoto(contohDemo.dataset.src, [[0.669, 0.661], [0.87, 0.769]]); }, 500);
 
   document.addEventListener("plat:hasil", ({ detail: { plat, foto } }) => {
     if (!foto || !plat.polygon) return;
@@ -488,7 +491,7 @@
     if (diam) layarKetik.textContent = isi(CONTOH[0]);
     else {
       const mulai = () => { if (terlihat && !jalan) { jalan = true; ketik(); } };
-      new IntersectionObserver(([e]) => { terlihat = e.isIntersecting; mulai(); }).observe(layarKetik.closest(".terminal"));
+      window.Terlihat.pantau(layarKetik.closest(".terminal"), (ya) => { terlihat = ya; mulai(); }, 0);
       document.addEventListener("visibilitychange", mulai);
     }
   }
