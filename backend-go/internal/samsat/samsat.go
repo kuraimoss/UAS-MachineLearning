@@ -30,6 +30,8 @@ const (
 
 	hitTTL  = 30 * 24 * time.Hour // alamat kantor jarang berubah
 	missTTL = 24 * time.Hour
+
+	idle = 20 * time.Second // sambungan yang lama menganggur sering sudah putus diam-diam
 )
 
 // ErrSlow berarti jawabannya belum datang dalam batas tunggu; pencariannya tetap jalan.
@@ -61,6 +63,7 @@ type Client struct {
 	mu      sync.Mutex
 	cache   map[string]entry
 	flights map[string]*flight
+	knocked time.Time
 }
 
 type entry struct {
@@ -86,7 +89,7 @@ func New(cfg Config) *Client {
 		cfg.Limit = 12 * time.Second
 	}
 	base := http.DefaultTransport.(*http.Transport).Clone()
-	base.IdleConnTimeout = 20 * time.Second // sambungan yang lama menganggur sering sudah putus diam-diam
+	base.IdleConnTimeout = idle
 	once := base.Clone()
 	once.DisableKeepAlives = true
 	c := &Client{
@@ -95,6 +98,32 @@ func New(cfg Config) *Client {
 	}
 	c.load()
 	return c
+}
+
+// Prepare membuka sambungan lebih dulu tanpa meminta data apa pun. Dipanggil saat foto
+// mulai dibaca, jadi begitu kode wilayahnya ketahuan, pencariannya tinggal bertanya.
+func (c *Client) Prepare() {
+	c.mu.Lock()
+	recent := c.now().Sub(c.knocked) < idle/2
+	if !recent {
+		c.knocked = c.now()
+	}
+	c.mu.Unlock()
+	root, err := url.Parse(c.cfg.BaseURL)
+	if recent || err != nil {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), c.cfg.Wait)
+		defer cancel()
+		req, err := http.NewRequestWithContext(ctx, http.MethodHead, root.Scheme+"://"+root.Host+"/", nil)
+		if err != nil {
+			return
+		}
+		if resp, err := c.warm.Do(req); err == nil {
+			_ = resp.Body.Close()
+		}
+	}()
 }
 
 // Lookup mengembalikan nil tanpa error kalau wilayahnya tidak ada di samsat.info,

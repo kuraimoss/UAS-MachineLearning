@@ -26,6 +26,7 @@ type Reader interface {
 
 // OfficeFinder mencari kantor Samsat dari kode plat.
 type OfficeFinder interface {
+	Prepare()
 	Lookup(ctx context.Context, prefix, suffix string) (*samsat.Office, error)
 }
 
@@ -42,6 +43,9 @@ func NewDetectService(reader Reader, offices OfficeFinder, minConfidence float64
 
 // Detect membaca foto dan melengkapi tiap plat dengan wilayahnya.
 func (s *DetectService) Detect(ctx context.Context, imagePath string) (model.DetectData, model.DetectMeta, error) {
+	if s.offices != nil {
+		s.offices.Prepare()
+	}
 	res, err := s.reader.Analyze(ctx, imagePath)
 	if err != nil {
 		return model.DetectData{}, model.DetectMeta{}, readerError(err)

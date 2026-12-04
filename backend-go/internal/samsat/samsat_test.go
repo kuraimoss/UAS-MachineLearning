@@ -3,6 +3,7 @@ package samsat
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -59,6 +60,44 @@ func TestLookupCachesAndHidesNumber(t *testing.T) {
 	}
 	if calls.Load() != 2 {
 		t.Fatalf("dipanggil %d kali, seharusnya 2 karena disimpan", calls.Load())
+	}
+}
+
+// Sambungan dibuka selagi foto masih dibaca, jadi pencariannya tinggal bertanya.
+func TestPrepareOpensOneConnectionForTheLookup(t *testing.T) {
+	var opened, knocks atomic.Int32
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead {
+			if r.URL.Path != "/" {
+				t.Errorf("pembuka sambungan tidak boleh menyentuh datanya: %s", r.URL.Path)
+			}
+			knocks.Add(1)
+			return
+		}
+		_, _ = w.Write([]byte(medan))
+	}))
+	srv.Config.ConnState = func(_ net.Conn, s http.ConnState) {
+		if s == http.StateNew {
+			opened.Add(1)
+		}
+	}
+	srv.Start()
+	t.Cleanup(srv.Close)
+
+	c := New(Config{BaseURL: srv.URL + "/v1/data"})
+	c.Prepare()
+	c.Prepare() // yang kedua tidak perlu, sambungannya sudah ada
+	for deadline := time.Now().Add(2 * time.Second); knocks.Load() == 0; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("sambungan tidak pernah dibuka")
+		}
+	}
+	time.Sleep(50 * time.Millisecond)
+	if office, err := c.Lookup(context.Background(), "BK", "A"); err != nil || office == nil {
+		t.Fatalf("office = %+v, %v", office, err)
+	}
+	if opened.Load() != 1 || knocks.Load() != 1 {
+		t.Fatalf("%d sambungan dan %d ketukan, seharusnya masing-masing satu", opened.Load(), knocks.Load())
 	}
 }
 

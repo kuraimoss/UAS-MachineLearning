@@ -21,6 +21,8 @@ func (f fakeReader) Analyze(context.Context, string) (*engine.Result, error) { r
 
 type fakeOffices map[string]*samsat.Office
 
+func (f fakeOffices) Prepare() {}
+
 func (f fakeOffices) Lookup(_ context.Context, prefix, _ string) (*samsat.Office, error) {
 	if prefix == "D" {
 		return nil, errors.New("putus")
@@ -78,6 +80,25 @@ func TestDetectDescribesEveryPlate(t *testing.T) {
 	}
 	if meta.Timings["read"] != 5 || len(meta.Warnings) != 0 {
 		t.Errorf("meta = %+v", meta)
+	}
+}
+
+type steps []string
+
+func (s *steps) Prepare() { *s = append(*s, "siapkan") }
+
+func (s *steps) Analyze(context.Context, string) (*engine.Result, error) {
+	*s = append(*s, "baca")
+	return nil, engine.ErrDown
+}
+
+func (s *steps) Lookup(context.Context, string, string) (*samsat.Office, error) { return nil, nil }
+
+func TestDetectPreparesTheLookupBeforeReading(t *testing.T) {
+	var s steps
+	_, _, _ = NewDetectService(&s, &s, 0).Detect(context.Background(), "foto.jpg")
+	if len(s) != 2 || s[0] != "siapkan" || s[1] != "baca" {
+		t.Fatalf("urutan = %v", s)
 	}
 }
 
